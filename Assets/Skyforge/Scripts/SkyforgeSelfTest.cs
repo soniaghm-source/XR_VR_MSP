@@ -52,16 +52,21 @@ namespace Skyforge
             Verif(Camera.main != null, "Caméra XR présente");
             yield return Capture("01_hall_depart");
 
-            var disp = FindFirstObjectByType<TicketDispenser>();
+            var machine = FindFirstObjectByType<TicketMachineUI>();
             var reader = FindFirstObjectByType<TicketReader>();
             var gate = FindFirstObjectByType<Gate>();
-            Verif(disp && reader && gate, "Distributeur, lecteur et barrière présents");
+            Verif(machine && reader && gate, "Machine à tickets du groupe, lecteur et barrière présents");
+            Verif(FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() != null, "EventSystem XR présent (écrans cliquables)");
 
-            // Bouton poke du distributeur
-            disp.GetComponentInChildren<PokeButton>().Appuyer();
+            // Bouton poke de la machine
+            var boutonMachine = machine.transform.root.GetComponentInChildren<PokeButton>();
+            Verif(boutonMachine != null, "Le bouton de la machine est un bouton poke");
+            boutonMachine.Appuyer();
             yield return new WaitForSeconds(1.5f);
-            var ticket = disp.DernierTicket;
-            Verif(ticket != null, "Bouton TICKET : un ticket est distribué");
+            Ticket ticket = null;
+            foreach (var tk in FindObjectsByType<Ticket>(FindObjectsSortMode.None)) if (tk.estValide) ticket = tk;
+            Verif(ticket != null, "Bouton de la machine : un ticket est distribué");
+            Verif(ticket != null && ticket.transform.position.y > 0.5f, "Le ticket atterrit sur le plateau (hauteur " + (ticket ? ticket.transform.position.y.ToString("0.00") : "-") + " m)");
             Verif(ticket != null && ticket.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null, "Le ticket est saisissable (XRGrabInteractable)");
 
             // SINON : ticket périmé
@@ -94,6 +99,24 @@ namespace Skyforge
             Verif(Vector3.Distance(p0, ride.transform.position) > 1f, "Le véhicule avance sur le trajet (Spline)");
             Verif(Camera.main != null && Camera.main.transform.IsChildOf(ride.transform), "Le joueur est embarqué dans le véhicule");
             yield return Capture("04_vol");
+
+            var bras = FindFirstObjectByType<RobotArmSwing>();
+            Verif(bras != null, "Giant robot with a swinging arm is present");
+            if (bras != null)
+            {
+                var r0 = bras.transform.localRotation;
+                yield return new WaitForSeconds(0.7f);
+                Verif(Quaternion.Angle(r0, bras.transform.localRotation) > 5f, "The robot's arm moves");
+                var tAvant = anim.NormalizedTime;
+                anim.Pause();
+                anim.NormalizedTime = 0.43f;
+                Camera.main.transform.localRotation = Quaternion.Euler(0, 55, 0);
+                yield return new WaitForSeconds(0.5f);
+                yield return Capture("04b_robot");
+                Camera.main.transform.localRotation = Quaternion.identity;
+                anim.NormalizedTime = tAvant;
+                anim.Play();
+            }
 
             // Blaster : tir sur une cible (ALORS) puis dans le vide (SINON)
             var blaster = FindFirstObjectByType<Blaster>();
@@ -128,6 +151,7 @@ namespace Skyforge
             GameObject.Find("Bouton_Photo").GetComponent<PokeButton>().Appuyer();
             yield return new WaitForSeconds(1f);
             Verif(booth.DernierePhoto != null, "Bouton PHOTO : capture affichée avec le score (" + booth.DernierFichier + ")");
+            Verif(booth.borne == null || booth.borne.photos[0] == booth.borne.screenImages[0].sprite, "La photo apparaît sur la borne photo du groupe");
             yield return Capture("05_photo");
             if (booth.DernierePhoto != null && !string.IsNullOrEmpty(_dossierCaptures))
                 File.WriteAllBytes(Path.Combine(_dossierCaptures, "05b_photo_prise.png"), booth.DernierePhoto.EncodeToPNG());

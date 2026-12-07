@@ -16,6 +16,8 @@ namespace Skyforge
         public RideController trajet;
         public Light flash;
         public int largeur = 1024, hauteur = 640;
+        [Tooltip("Borne photo du groupe : la photo prise y apparaît en premier (n° 2081).")]
+        public PhotoKiosk borne;
 
         public Texture2D DernierePhoto { get; private set; }
         public string DernierFichier { get; private set; }
@@ -51,7 +53,20 @@ namespace Skyforge
             }
 
             int score = ScoreManager.Instance != null ? ScoreManager.Instance.Score : 0;
-            if (texteScore != null) texteScore.text = $"SKYFORGE — MISSION ASTER\nSCORE FINAL : {score}";
+            string texte = $"SKYFORGE — MISSION ASTER\nSCORE FINAL : {score}";
+            if (borne != null && borne.photos != null && borne.photos.Length > 0)
+            {
+                // SI une borne photo existe ALORS la photo y est envoyée
+                var sprite = Sprite.Create(tex, new Rect(0, 0, largeur, hauteur), new Vector2(0.5f, 0.5f));
+                borne.photos[0] = sprite;
+                if (borne.screenImages != null && borne.screenImages.Length > 0)
+                {
+                    borne.screenImages[0].sprite = sprite;
+                    borne.screenImages[0].color = Color.white;
+                }
+                texte += $"\nVotre photo : n° {borne.startNumber} sur la borne";
+            }
+            if (texteScore != null) texteScore.text = texte;
 
             try
             {

@@ -219,6 +219,7 @@ namespace Skyforge.EditorTools
             var go = Empty(name, parent, pos);
             go.AddComponent<AudioSource>();
             var s = go.AddComponent<SpatialSound>();
+            s.clipPerso = null; // ignore the script's default clip: each sound is set explicitly
             s.sonParDefaut = type;
             s.enBoucle = loop;
             s.jouerAuDemarrage = auto;
@@ -357,7 +358,9 @@ namespace Skyforge.EditorTools
             Note("Panneau_Instructions", env, new Vector3(0, 1.8f, -11f), Quaternion.identity,
                 "BIENVENUE, RECRUE !\n1. Prenez un ticket au distributeur\n2. Posez-le sur le lecteur\n3. Passez la barrière et EMBARQUEZ");
 
-            // ---------- Distributeur de tickets
+            // ---------- Machine à tickets du groupe (Assets/Prefabs/Machine.prefab), sinon distributeur de secours
+            if (!PlacerMachineDuGroupe(ticketPrefab))
+            {
             var distrib = Empty("Distributeur_Tickets", null, new Vector3(-2.6f, 0, -3.5f));
             Box("Corps", distrib.transform, new Vector3(0, 0.75f, 0), new Vector3(0.7f, 1.5f, 0.5f), Mat("Distributeur", new Color(0.15f, 0.3f, 0.45f)));
             Box("Bandeau", distrib.transform, new Vector3(0, 1.42f, -0.255f), new Vector3(0.66f, 0.1f, 0.01f), orange, false);
@@ -371,6 +374,8 @@ namespace Skyforge.EditorTools
             disp.pointDeSortie = sortie.transform;
             disp.sonImpression = Son("Son_Impression", distrib.transform, new Vector3(0, 0.9f, -0.3f), SoundType.Bip);
             UnityEventTools.AddPersistentListener(btnTicket.onPressed, disp.DistribuerTicket);
+
+            }
 
             // Table avec un ticket périmé (pour tester le "SINON")
             var table = Empty("Table_Objets_Trouves", null, new Vector3(-4.2f, 0, -5f));
@@ -419,14 +424,8 @@ namespace Skyforge.EditorTools
             reader.sonValidation = Son("Son_Validation", lecteurGo.transform, new Vector3(0, 1.1f, 0), SoundType.Validation);
             reader.sonErreur = Son("Son_Erreur", lecteurGo.transform, new Vector3(0, 1.1f, 0), SoundType.Erreur);
 
-            // ---------- Modèle fait maison (PLACEHOLDER à remplacer par le groupe)
-            var statue = Empty("PLACEHOLDER_ModeleFaitMaison_Aster", null, new Vector3(3.2f, 0, -4f), Quaternion.Euler(0, -20, 0));
-            Box("Socle", statue.transform, new Vector3(0, 0.25f, 0), new Vector3(1.2f, 0.5f, 1.2f), Mat("Metal_Sombre", Color.black));
-            var magenta = Mat("PLACEHOLDER_Magenta", new Color(1f, 0f, 1f), new Color(0.5f, 0f, 0.5f));
-            Box("Corps", statue.transform, new Vector3(0, 1.3f, 0), new Vector3(0.6f, 1.2f, 0.4f), magenta, false, PrimitiveType.Capsule);
-            Box("Tete", statue.transform, new Vector3(0, 2.15f, 0), Vector3.one * 0.35f, magenta, false, PrimitiveType.Sphere);
-            Box("Reacteur_Torse", statue.transform, new Vector3(0, 1.55f, -0.21f), Vector3.one * 0.12f, accent, false, PrimitiveType.Sphere);
-            Texte("Avertissement", statue.transform, "À REMPLACER :\nvotre modèle 3D fait maison\n(héroïne Aster)", new Vector3(0, 0.25f, -0.62f), Quaternion.identity, new Vector2(1.2f, 0.4f), 55, Color.yellow);
+            // ---------- Small colourful rocket sculpture in the hall
+            ConstruireMiniFusee(new Vector3(3.2f, 0, -4f));
 
             // ---------- Zone d'embarquement
             var navette = Empty("Navette_Apercu", null, new Vector3(0, 0, 7.5f));
@@ -454,6 +453,7 @@ namespace Skyforge.EditorTools
 
             // ---------- Joueur
             AjouterRig(new Vector3(0, 0, -9f), Quaternion.identity);
+            AjouterEventSystemXR();
             AjouterSimulateur();
 
             EditorSceneManager.SaveScene(scene, HallScene);
@@ -568,6 +568,7 @@ namespace Skyforge.EditorTools
             // Musique du manège : musique générée par défaut, remplaçable via "Clip Perso".
             var musique = Son("MusiqueManege", veh.transform, new Vector3(0, 1.2f, 0.9f), SoundType.Musique, true, true, 1f, 40f);
             musique.distanceMin = 6f;
+            musique.clipPerso = TrouverMusique();
 
             var ride = veh.AddComponent<RideController>();
             ride.animationTrajet = anim;
@@ -593,6 +594,56 @@ namespace Skyforge.EditorTools
                 tg.points = i % 4 == 3 ? 250 : 100;
             }
 
+            // ---------- Giant robot (the group's HeroStatue) with a swinging arm that blocks shots
+            var heroPrefabVol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/HeroStatue.prefab");
+            if (heroPrefabVol != null)
+            {
+                const float tRobot = 0.45f;
+                Vector3 pT = (Vector3)container.EvaluatePosition(tRobot);
+                Vector3 tanR = ((Vector3)container.EvaluateTangent(tRobot)).normalized;
+                Vector3 cote = Vector3.Cross(Vector3.up, tanR).normalized;
+                Vector3 posR = pT + cote * 13f + tanR * 10f;
+                posR.y = -1.5f;
+                var robot = (GameObject)PrefabUtility.InstantiatePrefab(heroPrefabVol);
+                PrefabUtility.UnpackPrefabInstance(robot, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                robot.name = "Giant_Robot";
+                Vector3 vers = posR - pT; vers.y = 0;
+                robot.transform.SetPositionAndRotation(posR, Quaternion.LookRotation(vers));
+                robot.transform.localScale = Vector3.one * 4f;
+                // clear asteroids around the robot
+                var aSupprimer = new List<GameObject>();
+                foreach (Transform c in env) if (c.name.StartsWith("Asteroide_") && Vector3.Distance(c.position, posR + Vector3.up * 6f) < 16f) aSupprimer.Add(c.gameObject);
+                foreach (var g in aSupprimer) Object.DestroyImmediate(g);
+
+                var armR = Chercher(robot.transform, "ArmR");
+                var fistR = Chercher(robot.transform, "FistR");
+                if (armR != null)
+                {
+                    var epaule = new Vector3(0.55f, 2.57f, 0f);
+                    var pivotBras = Empty("Arm_Pivot", robot.transform, epaule);
+                    armR.SetParent(pivotBras.transform, true);
+                    if (fistR != null) fistR.SetParent(pivotBras.transform, true);
+                    foreach (var part in new[] { armR, fistR })
+                        if (part != null && part.GetComponent<Collider>() == null) part.gameObject.AddComponent<BoxCollider>();
+                    pivotBras.AddComponent<RobotArmSwing>();
+
+                    // Targets placed in the arm's arc, just behind it: the arm sweeps in front of them
+                    var cyan = Mat("Cible_Bonus", new Color(1f, 0.85f, 0.1f), new Color(1f, 0.7f, 0f) * 2f);
+                    float[] angles = { 20f, 55f, 90f };
+                    for (int k = 0; k < angles.Length; k++)
+                    {
+                        float a = angles[k] * Mathf.Deg2Rad;
+                        var local = epaule + new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * 0.8f + new Vector3(0, 0, 0.3f);
+                        var cible = Empty("Drone_Robot_" + (k + 1), cibles, robot.transform.TransformPoint(local));
+                        Box("Corps", cible.transform, Vector3.zero, Vector3.one * 1.1f, cyan, true, PrimitiveType.Sphere);
+                        Box("Anneau", cible.transform, Vector3.zero, new Vector3(1.8f, 0.08f, 1.8f), Mat("Metal_Clair", Color.gray), false, PrimitiveType.Cylinder);
+                        var tg = cible.AddComponent<Target>();
+                        tg.points = 500;
+                        tg.amplitudeFlottement = 0.1f;
+                    }
+                }
+            }
+
             // ---------- Zone photo finale
             Vector3 fin = (Vector3)container.EvaluatePosition(1f);
             Vector3 finTan = ((Vector3)container.EvaluateTangent(1f)).normalized;
@@ -611,6 +662,20 @@ namespace Skyforge.EditorTools
             var flash = Empty("Flash", studio.transform, new Vector3(2.0f, 2.1f, -0.3f)).AddComponent<Light>();
             flash.type = LightType.Point; flash.range = 12; flash.intensity = 8; flash.enabled = false;
             var booth = studio.AddComponent<PhotoBooth>();
+            // Borne photo du groupe (Assets/Prefabs/PhotoKiosk.prefab) à côté de l'arrivée, face au siège
+            var kioskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/PhotoKiosk.prefab");
+            if (kioskPrefab != null)
+            {
+                Vector3 droite = Vector3.Cross(Vector3.up, finTan).normalized;
+                Vector3 siege = fin - finTan * 0.35f;
+                Vector3 posBorne = siege + droite * 1.8f + finTan * 0.4f;
+                posBorne.y = 0f;
+                var borne = (GameObject)PrefabUtility.InstantiatePrefab(kioskPrefab);
+                Vector3 regard = posBorne - new Vector3(siege.x, 0, siege.z);
+                borne.transform.SetPositionAndRotation(posBorne, Quaternion.LookRotation(regard));
+                Box("Plateforme_Borne", borne.transform, new Vector3(0, -0.05f, 0), new Vector3(2.2f, 0.1f, 1.4f), Mat("Metal_Sombre", Color.black), false);
+                booth.borne = borne.GetComponentInChildren<PhotoKiosk>();
+            }
             booth.cameraPhoto = cam;
             booth.cadrePhoto = cadre.GetComponent<Renderer>();
             booth.texteScore = scorePhoto;
@@ -624,6 +689,7 @@ namespace Skyforge.EditorTools
             var loader = gestion.AddComponent<SceneLoader>();
             UnityEventTools.AddStringPersistentListener(retourBtn.onPressed, loader.ChargerScene, "Skyforge_Hall");
 
+            AjouterEventSystemXR();
             AjouterSimulateur();
             EditorSceneManager.SaveScene(scene, VolScene);
         }
@@ -669,6 +735,97 @@ namespace Skyforge.EditorTools
             sky.SetFloat("_ImageType", 0f); // 360°
             EditorUtility.SetDirty(sky);
             RenderSettings.skybox = sky;
+        }
+
+        /// <summary>The group's own music file (first audio file found in Assets/Audio or Assets/Skyforge).</summary>
+        static AudioClip TrouverMusique()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio", "Assets/Skyforge" }))
+                return AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
+            return null;
+        }
+
+        static void ConstruireMiniFusee(Vector3 pos)
+        {
+            var root = Empty("Mini_Rocket_Sculpture", null, pos, Quaternion.Euler(0, -20, 0));
+            Box("Pedestal", root.transform, new Vector3(0, 0.2f, 0), new Vector3(0.9f, 0.2f, 0.9f), Mat("Pastel_Turquoise", new Color(0.3f, 0.85f, 0.8f)), true, PrimitiveType.Cylinder);
+            Box("Pedestal_Ring", root.transform, new Vector3(0, 0.41f, 0), new Vector3(0.95f, 0.02f, 0.95f), Mat("Gold_Shiny", new Color(1f, 0.8f, 0.25f), new Color(0.4f, 0.3f, 0.05f)), false, PrimitiveType.Cylinder);
+            var fusee = Empty("Rocket", root.transform, new Vector3(0, 0.55f, 0));
+            var sp = fusee.AddComponent<Spinner>();
+            sp.degreesPerSecond = new Vector3(0, 30, 0);
+            var rouge = Mat("Candy_Red", new Color(1f, 0.25f, 0.35f), new Color(0.3f, 0.02f, 0.05f));
+            var blanc = Mat("Cream_White", new Color(1f, 0.97f, 0.9f));
+            var violet = Mat("Pastel_Purple", new Color(0.65f, 0.45f, 1f), new Color(0.15f, 0.08f, 0.3f));
+            var jaune = Mat("Sun_Yellow", new Color(1f, 0.85f, 0.2f), new Color(0.5f, 0.35f, 0f));
+            var bleu = Mat("Window_Blue", new Color(0.3f, 0.75f, 1f), new Color(0.1f, 0.5f, 1f) * 1.5f);
+            Box("Body", fusee.transform, new Vector3(0, 0.45f, 0), new Vector3(0.32f, 0.35f, 0.32f), blanc, false, PrimitiveType.Cylinder);
+            Box("Stripe", fusee.transform, new Vector3(0, 0.3f, 0), new Vector3(0.33f, 0.04f, 0.33f), rouge, false, PrimitiveType.Cylinder);
+            Box("Nose", fusee.transform, new Vector3(0, 0.88f, 0), new Vector3(0.32f, 0.4f, 0.32f), rouge, false, PrimitiveType.Sphere);
+            Box("Window", fusee.transform, new Vector3(0, 0.55f, -0.15f), new Vector3(0.14f, 0.14f, 0.05f), bleu, false, PrimitiveType.Sphere);
+            for (int i = 0; i < 3; i++)
+            {
+                var aile = Empty("Fin_" + i, fusee.transform, new Vector3(0, 0.18f, 0), Quaternion.Euler(0, i * 120, 0));
+                Box("Fin", aile.transform, new Vector3(0, 0, -0.2f), new Vector3(0.03f, 0.22f, 0.16f), violet, false);
+            }
+            Box("Flame", fusee.transform, new Vector3(0, 0.03f, 0), new Vector3(0.16f, 0.12f, 0.16f), Mat("Flame_Orange", new Color(1f, 0.55f, 0.1f), new Color(1f, 0.45f, 0f) * 3f), false, PrimitiveType.Sphere);
+            // Little planets orbiting the rocket
+            var orbite = Empty("Orbit", root.transform, new Vector3(0, 1.0f, 0));
+            orbite.AddComponent<Spinner>().degreesPerSecond = new Vector3(0, -60, 0);
+            Box("Planet_Yellow", orbite.transform, new Vector3(0.45f, 0, 0), Vector3.one * 0.1f, jaune, false, PrimitiveType.Sphere);
+            Box("Planet_Purple", orbite.transform, new Vector3(-0.4f, 0.15f, 0.2f), Vector3.one * 0.08f, violet, false, PrimitiveType.Sphere);
+            Box("Planet_Blue", orbite.transform, new Vector3(0.1f, -0.1f, -0.45f), Vector3.one * 0.07f, bleu, false, PrimitiveType.Sphere);
+            var spot = new GameObject("Spot_Rocket").AddComponent<Light>();
+            spot.type = LightType.Point; spot.range = 3f; spot.intensity = 2f; spot.color = new Color(1f, 0.8f, 0.95f);
+            spot.transform.SetParent(root.transform, false);
+            spot.transform.localPosition = new Vector3(0, 2f, -0.6f);
+        }
+
+        static void AjouterEventSystemXR()
+        {
+            // Nécessaire pour cliquer sur les écrans UI (machine à tickets, borne photo) avec le rayon ou le doigt.
+            new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule));
+        }
+
+        static Transform Chercher(Transform t, string nom)
+        {
+            if (t.name == nom) return t;
+            foreach (Transform c in t) { var r = Chercher(c, nom); if (r != null) return r; }
+            return null;
+        }
+
+        static bool PlacerMachineDuGroupe(GameObject ticketPrefab)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Machine.prefab");
+            if (prefab == null) return false;
+            var m = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            m.name = "Machine_Tickets";
+            m.transform.SetPositionAndRotation(new Vector3(-2.6f, 0, -3.5f), Quaternion.identity);
+            var ui = m.GetComponentInChildren<TicketMachineUI>();
+            if (ui != null)
+            {
+                ui.ticketPrefab = ticketPrefab;
+                EditorUtility.SetDirty(ui);
+            }
+            // Plateau pour récupérer les tickets qui sortent de la fente
+            var metal = Mat("Metal_Sombre", Color.black);
+            Box("Plateau_Tickets", m.transform, new Vector3(0, 0.7f, -0.5f), new Vector3(0.45f, 0.03f, 0.28f), metal);
+            Box("Rebord_Tickets", m.transform, new Vector3(0, 0.74f, -0.63f), new Vector3(0.45f, 0.06f, 0.02f), metal);
+            // Le bouton physique de la machine devient un bouton "poke" qui achète un ticket
+            var bouton = Chercher(m.transform, "Button");
+            if (bouton != null && ui != null)
+            {
+                var col = bouton.GetComponent<Collider>();
+                if (col == null) col = bouton.gameObject.AddComponent<BoxCollider>();
+                var inter = bouton.gameObject.AddComponent<XRSimpleInteractable>();
+                var filtre = bouton.gameObject.AddComponent<XRPokeFilter>();
+                filtre.pokeInteractable = inter;
+                filtre.pokeCollider = col;
+                filtre.pokeConfiguration = new PokeThresholdDatumProperty(new PokeThresholdData { pokeDirection = PokeAxis.Y });
+                var pb = bouton.gameObject.AddComponent<PokeButton>();
+                UnityEventTools.AddPersistentListener(pb.onPressed, ui.Buy);
+            }
+            var son = Son("Son_Impression", m.transform, new Vector3(0, 0.8f, -0.4f), SoundType.Bip);
+            return true;
         }
 
         static readonly List<Vector3> _trajet = new List<Vector3>();

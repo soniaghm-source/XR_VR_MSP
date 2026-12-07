@@ -21,6 +21,14 @@ public static class DreamlandMenu
     [MenuItem("GameObject/Dreamland/Ticket Machine", false, 11)]
     static void AddTicketMachine() => Place(TicketMachinePath, "Ticket Machine");
 
+    [MenuItem("GameObject/Dreamland/Hero Statue", false, 13)]
+    static void AddHeroStatue()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(HeroStatueBuilder.StatuePath) == null)
+            HeroStatueBuilder.BuildStatue();
+        Place(HeroStatueBuilder.StatuePath, "Hero Statue");
+    }
+
     static void Place(string path, string label)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);

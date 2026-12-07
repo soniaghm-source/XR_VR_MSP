@@ -6,8 +6,13 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Skyforge/Scenes/Skyforge_Hall.unity
+    guid: 2c633b086aa774b09aaf99398e53ff46
+  - enabled: 1
+    path: Assets/Skyforge/Scenes/Skyforge_Vol.unity
+    guid: c4079d9d7b1a34ebcb3991fb60f6c3a5
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 10745a68b3e5b4ea5a9e03c8144f495f, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 314a6e52209a6433f955da53d53cd2bc, type: 2}
   m_UseUCBPForAssetBundles: 0

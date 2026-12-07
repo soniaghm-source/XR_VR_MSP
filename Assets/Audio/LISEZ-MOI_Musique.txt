@@ -1,0 +1,8 @@
+MUSIQUE DU MANÈGE
+=================
+1. Glissez votre fichier audio (.mp3, .wav ou .ogg) dans ce dossier Assets/Audio.
+2. Ouvrez la scène Assets/Skyforge/Scenes/Skyforge_Vol.unity.
+3. Sélectionnez l'objet "MusiqueManege" (enfant de Vehicule_Navette).
+4. Dans le composant "Spatial Sound", glissez votre fichier dans le champ "Clip Perso".
+La musique est jouée en audio spatial 3D, en boucle, depuis le véhicule.
+(Vous pouvez faire pareil pour "MusiqueHall" dans la scène Skyforge_Hall.)

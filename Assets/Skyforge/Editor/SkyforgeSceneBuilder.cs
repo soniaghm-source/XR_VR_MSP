@@ -68,7 +68,7 @@ namespace Skyforge.EditorTools
             ConstruireHall(ticketPrefab);
             ConstruireVol();
             ConstruirePhoto();
-            ConstruireManege2();
+            ConstruireKarting();
 
             EditorBuildSettings.scenes = new[]
             {
@@ -320,52 +320,14 @@ namespace Skyforge.EditorTools
         static void ConstruireHall(GameObject ticketPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Lumieres(new Color(0.22f, 0.23f, 0.28f));
-            GameObject.Find("Soleil").GetComponent<Light>().intensity = 0.5f;
-
+            // Theme-park plaza at dusk (see SkyforgeSceneBuilder.Park.cs)
             var env = new GameObject("Environnement").transform;
-            // Dark, plain colours (dark universe)
-            var sol = MatBrillant("Sol_Hall_Sombre", new Color(0.06f, 0.065f, 0.08f), 0.7f, 0.2f);
-            var mur = MatBrillant("Mur_Hall_Sombre", new Color(0.07f, 0.075f, 0.1f), 0.3f, 0f);
-            var murLong = mur;
-            var murCloison = mur;
-            var plafond = Mat("Plafond_Hall_Sombre", new Color(0.03f, 0.03f, 0.04f));
             var accent = Mat("Accent_Turquoise", new Color(0.1f, 0.8f, 0.9f), new Color(0.1f, 0.9f, 1f) * 1.5f);
             var orange = Mat("Accent_Orange", new Color(1f, 0.5f, 0.1f), new Color(1f, 0.45f, 0.05f) * 1.5f);
-
-            // Sol du hall (téléportation libre)
-            var solHall = Box("Sol_Hall", env, new Vector3(0, -0.05f, -7.5f), new Vector3(16, 0.1f, 15), sol);
-            solHall.AddComponent<TeleportationArea>().interactionLayers = 1 << 31; // couche "Teleport" du rig Starter Assets
-            // Sol d'embarquement : téléportation activée seulement quand la barrière est ouverte
-            var solEmb = Box("Sol_Embarquement", env, new Vector3(0, -0.05f, 6f), new Vector3(16, 0.1f, 12), MatBrillant("Sol_Emb_Sombre", new Color(0.05f, 0.055f, 0.07f), 0.7f, 0.2f));
-            var tpEmb = solEmb.AddComponent<TeleportationArea>();
-            tpEmb.interactionLayers = 1 << 31;
-            tpEmb.enabled = false;
-
-            Box("Mur_Gauche", env, new Vector3(-8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), murLong);
-            Box("Mur_Droit", env, new Vector3(8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), murLong);
-            Box("Mur_Fond", env, new Vector3(0, 2.5f, 12), new Vector3(16, 5, 0.3f), mur);
-            Box("Mur_Entree", env, new Vector3(0, 2.5f, -15), new Vector3(16, 5, 0.3f), mur);
-            Box("Plafond", env, new Vector3(0, 5.05f, -1.5f), new Vector3(16, 0.1f, 27), plafond);
-            // Thin cold neon lines
-            Box("Neon_Gauche", env, new Vector3(-7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.05f, 26), accent, false);
-            Box("Neon_Droit", env, new Vector3(7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.05f, 26), accent, false);
-            Box("Neon_Sol_G", env, new Vector3(-7.8f, 0.05f, -1.5f), new Vector3(0.05f, 0.03f, 26), accent, false);
-            Box("Neon_Sol_D", env, new Vector3(7.8f, 0.05f, -1.5f), new Vector3(0.05f, 0.03f, 26), accent, false);
-            // Cloison avec l'ouverture de la barrière (x entre -1.2 et 1.2)
-            Box("Cloison_Gauche", env, new Vector3(-4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), murCloison);
-            Box("Cloison_Droite", env, new Vector3(4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), murCloison);
-            for (int i = 0; i < 4; i++)
-            {
-                var l = new GameObject("Lumiere_Hall_" + i).AddComponent<Light>();
-                l.type = LightType.Point; l.range = 10; l.intensity = 3f;
-                l.color = i % 2 == 0 ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.75f, 0.5f);
-                l.transform.position = new Vector3(i % 2 == 0 ? -4 : 4, 4.2f, i < 2 ? -8 : 5);
-                l.transform.SetParent(env, true);
-            }
+            var tpEmb = ConstruireDecorParc(env);
 
             // Titre de l'attraction
-            Texte("Titre_Attraction", env, "SKYFORGE\n<size=60>MISSION ASTER</size>", new Vector3(0, 3.6f, 0.12f), Quaternion.identity, new Vector2(8, 1.6f), 160, new Color(1f, 0.7f, 0.25f));
+            Texte("Titre_Attraction", env, "SKYFORGE\n<size=60>MISSION ASTER</size>", new Vector3(0, 4.55f, -0.32f), Quaternion.identity, new Vector2(4.2f, 1.1f), 130, new Color(1f, 0.82f, 0.35f));
 
             // Panneau d'instructions
             Note("Panneau_Instructions", env, new Vector3(0, 1.8f, -11f), Quaternion.identity,
@@ -390,19 +352,9 @@ namespace Skyforge.EditorTools
 
             }
 
-            // Table avec un ticket périmé (pour tester le "SINON")
-            var table = Empty("Table_Objets_Trouves", null, new Vector3(-4.2f, 0, -5f));
-            Box("Plateau", table.transform, new Vector3(0, 0.75f, 0), new Vector3(0.9f, 0.05f, 0.6f), Mat("Bois", new Color(0.4f, 0.28f, 0.18f)));
-            Box("Pied", table.transform, new Vector3(0, 0.37f, 0), new Vector3(0.1f, 0.74f, 0.1f), Mat("Metal_Sombre", Color.black));
-            Texte("Etiquette", table.transform, "Lost and found", new Vector3(0, 0.95f, 0.25f), Quaternion.identity, new Vector2(0.8f, 0.12f), 60, Color.white);
-            var perime = (GameObject)PrefabUtility.InstantiatePrefab(ticketPrefab);
-            perime.name = "Ticket_PERIME";
-            perime.transform.position = new Vector3(-4.2f, 0.80f, -5f);
-            perime.GetComponent<Ticket>().estValide = false;
-            foreach (var r in perime.GetComponentsInChildren<Renderer>()) r.sharedMaterial = Mat("Ticket_Perime", new Color(0.45f, 0.45f, 0.45f));
-            var boite = Box("Canette_Vide", table.transform, new Vector3(0.25f, 0.84f, 0.1f), new Vector3(0.07f, 0.06f, 0.07f), orange, true, PrimitiveType.Cylinder);
-            boite.AddComponent<Rigidbody>().mass = 0.1f;
-            boite.AddComponent<XRGrabInteractable>().useDynamicAttach = true;
+            // How-to poster for each ride (replaces the old lost-and-found table)
+            ConstruireAfficheModeEmploi(new Vector3(-4.4f, 0, -5.2f), Quaternion.Euler(0, -25, 0));
+            ConstruireTableauScores(new Vector3(4.2f, 0, -9.2f), Quaternion.Euler(0, 25, 0));
 
             // ---------- Barrière + lecteur
             var gateGo = Empty("Barriere_Acces", null, new Vector3(-1.2f, 0, 0));
@@ -461,8 +413,14 @@ namespace Skyforge.EditorTools
             Son("Ambiance_HautParleur_2", env, new Vector3(6, 4, 2), SoundType.Ambiance, true, true, 0.5f, 20f);
             // Musique d'ambiance originale générée par code, audio 3D à faible volume.
             // Pour la remplacer : glissez un fichier dans "Clip Perso".
-            var musique = Son("MusiqueHall", env, new Vector3(0, 3.5f, -6f), SoundType.Musique, true, true, 0.55f, 45f);
-            musique.distanceMin = 10f;
+            // Hall music: "Mom Returns and Finale", ambient (same level everywhere, both ears)
+            var musique = Son("MusiqueHall", env, new Vector3(0, 3.5f, -7f), SoundType.Musique, true, true, 1f, 70f);
+            musique.ambiant = true;
+            // Royalty-free music: "Born Of The Sky" by Scott Buckley (CC-BY 4.0)
+            musique.clipPerso = MusiqueStreaming("Assets/Audio/BornOfTheSky.mp3");
+            musique.volume = 0.6f;
+            Texte("Credits_Musique", env, "Music: \"Born Of The Sky\" & \"Starfire\" by Scott Buckley (CC-BY 4.0, scottbuckley.com.au)\n\"Pure Raceway\" by MintoDog (CC0, OpenGameArt)",
+                new Vector3(-4.4f, 0.45f, -5.2f), Quaternion.Euler(0, -25, 0), new Vector2(2.4f, 0.25f), 60, Color.white);
 
             // ---------- Language kiosk (near the spawn)
             {
@@ -482,7 +440,7 @@ namespace Skyforge.EditorTools
             }
 
             // ---------- Joueur
-            AjouterRig(new Vector3(0, 0, -9f), Quaternion.identity);
+            AjouterRig(new Vector3(0, 0, -13.5f), Quaternion.identity);
             AjouterEventSystemXR();
             AjouterSimulateur();
 
@@ -601,6 +559,8 @@ namespace Skyforge.EditorTools
             var musique = Son("MusiqueManege", veh.transform, new Vector3(0, 1.2f, 0.9f), SoundType.Musique, true, true, 1f, 40f);
             musique.distanceMin = 6f;
             musique.clipPerso = TrouverMusique();
+            musique.ambiant = true;
+            musique.volume = 0.6f;
 
             var ride = veh.AddComponent<RideController>();
             ride.animationTrajet = anim;
@@ -689,6 +649,9 @@ namespace Skyforge.EditorTools
                 CreerRobotEnnemi(ennemis, pos, prefabRoche, i);
             }
 
+            // ---------- Secret level (unlocked with 60 hits on the final planet)
+            ConstruireNiveauSecret(container, ride, prefabRoche);
+
             // ---------- Companion drone "Bip" (the group's drone model)
             ConstruireCompagnon(veh.transform, ride);
 
@@ -748,9 +711,19 @@ namespace Skyforge.EditorTools
         }
 
         /// <summary>The group's own music file (first audio file found in Assets/Audio or Assets/Skyforge).</summary>
+        /// <summary>Loads a long music file and sets it to "Streaming" (light on the Quest's memory).</summary>
+        static AudioClip MusiqueStreaming(string chemin)
+        {
+            if (AssetImporter.GetAtPath(chemin) is AudioImporter ai && ai.defaultSampleSettings.loadType != AudioClipLoadType.Streaming)
+            {
+                var ss = ai.defaultSampleSettings; ss.loadType = AudioClipLoadType.Streaming; ai.defaultSampleSettings = ss; ai.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(chemin);
+        }
+
         static AudioClip TrouverMusique()
         {
-            var choisie = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Musique_Manege_MainTheme.mp3");
+            var choisie = MusiqueStreaming("Assets/Audio/Starfire.mp3"); // Scott Buckley, CC-BY 4.0
             if (choisie != null) return choisie;
             foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio", "Assets/Skyforge" }))
                 return AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));

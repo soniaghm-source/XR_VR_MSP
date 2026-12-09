@@ -15,6 +15,15 @@ namespace Skyforge
         const int Rate = 44100;
         static readonly Dictionary<SoundType, AudioClip> Cache = new Dictionary<SoundType, AudioClip>();
 
+        /// <summary>
+        /// Forgets the generated clips. Needed after AudioSettings.Reset (Quest headset off/on,
+        /// app paused): clips made with AudioClip.Create become silent, so they are rebuilt.
+        /// </summary>
+        public static void ViderCache()
+        {
+            Cache.Clear();
+        }
+
         public static AudioClip Get(SoundType type)
         {
             if (Cache.TryGetValue(type, out var clip) && clip != null) return clip;

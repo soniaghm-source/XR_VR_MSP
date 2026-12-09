@@ -15,6 +15,9 @@ namespace Skyforge
 
         void Awake()
         {
+            // Photo numbers (2081...) in white on the kiosk screen
+            if (borne != null && borne.screenLabels != null)
+                foreach (var l in borne.screenLabels) if (l != null) l.color = Color.white;
             if (score != null) score.text = Loc.F("FINAL SCORE: {0}", PhotoStore.Score);
             if (PhotoStore.Photo != null && borne != null && borne.photos != null && borne.photos.Length > 0)
             {

@@ -366,6 +366,7 @@ namespace Skyforge.EditorTools
 
             // The group's photo kiosk
             var gestion = new GameObject("Gestion_Photo");
+            gestion.AddComponent<PrintedPhotoGrab>(); // grab the photo when it comes out of the kiosk
             var galerie = gestion.AddComponent<PhotoGallery>();
             var kioskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/PhotoKiosk.prefab");
             if (kioskPrefab != null)
@@ -403,6 +404,7 @@ namespace Skyforge.EditorTools
             UnityEventTools.AddStringPersistentListener(bRejouer.onPressed, loader.ChargerScene, "Skyforge_Hall");
 
             var musique = Son("Musique_Galerie", env, new Vector3(0, 3.5f, 6f), SoundType.Musique, true, true, 0.4f, 30f);
+            musique.ambiant = true;
             musique.distanceMin = 8f;
 
             AjouterRig(new Vector3(0, 0, 0.2f), Quaternion.identity);
@@ -450,6 +452,32 @@ namespace Skyforge.EditorTools
             defi.flash = flash;
             defi.boutonSortie = sortie.gameObject;
             gp.defi = defi;
+            defi.duree = 10f;
+            defi.tirsSecret = 80;
+            defi.ride = ride;
+            defi.vehicule = ride.transform;
+
+            // Padlock for the secret level (hidden until 60 hits)
+            var cad = Empty("Cadenas_Secret", defiGo.transform, Vector3.zero);
+            // Exactly where the planet was, about the planet's size
+            cad.transform.SetPositionAndRotation(planeteRoot.transform.position + Vector3.down * 1.2f, Quaternion.LookRotation(finTan));
+            cad.transform.localScale = Vector3.one * 2.2f;
+            var orCad = MatBrillant("Or_Cadenas", new Color(1f, 0.78f, 0.25f), 0.9f, 1f, new Color(0.5f, 0.35f, 0.05f));
+            Box("Corps", cad.transform, Vector3.zero, new Vector3(3.2f, 2.6f, 1.1f), orCad, false);
+            Box("Serrure", cad.transform, new Vector3(0, 0.2f, -0.56f), new Vector3(0.45f, 0.06f, 0.45f), Mat("Noir_Laque", Color.black), false, PrimitiveType.Cylinder).transform.localRotation = Quaternion.Euler(90, 0, 0);
+            Box("Fente", cad.transform, new Vector3(0, -0.25f, -0.56f), new Vector3(0.16f, 0.55f, 0.02f), Mat("Noir_Laque", Color.black), false);
+            var anse = Empty("Anse", cad.transform, new Vector3(-0.9f, 1.3f, 0));
+            var metalCad = MatBrillant("Acier_Cadenas", new Color(0.8f, 0.82f, 0.88f), 0.9f, 1f);
+            Box("Gauche", anse.transform, new Vector3(0, 0.8f, 0), new Vector3(0.35f, 0.8f, 0.35f), metalCad, false, PrimitiveType.Cylinder);
+            Box("Droite", anse.transform, new Vector3(1.8f, 0.6f, 0), new Vector3(0.35f, 0.6f, 0.35f), metalCad, false, PrimitiveType.Cylinder);
+            Box("Haut", anse.transform, new Vector3(0.9f, 1.6f, 0), new Vector3(2.15f, 0.35f, 0.35f), metalCad, false);
+            Texte("Texte_Cadenas", cad.transform, "LEVEL UNLOCKED!", new Vector3(0, -2.1f, 0), Quaternion.identity, new Vector2(9f, 1.4f), 900, new Color(1f, 0.85f, 0.3f));
+            var lumCad = Empty("Lumiere", cad.transform, new Vector3(0, 0, -4f)).AddComponent<Light>();
+            lumCad.type = LightType.Point; lumCad.range = 14f; lumCad.intensity = 6f; lumCad.color = new Color(1f, 0.85f, 0.4f);
+            cad.SetActive(false);
+            defi.cadenas = cad.transform;
+            defi.anseCadenas = anse.transform;
+
             defiGo.SetActive(false);
             ride.activerALArrivee = new[] { defiGo };
 
@@ -511,15 +539,7 @@ namespace Skyforge.EditorTools
             var lumiere = Empty("Lueur", modele.transform, Vector3.zero).AddComponent<Light>();
             lumiere.type = LightType.Point; lumiere.range = 1.5f; lumiere.intensity = 1.2f; lumiere.color = new Color(0.4f, 0.9f, 1f);
 
-            // Comic-book speech bubble above the drone
-            var bulle = Empty("Bulle", root.transform, new Vector3(-0.35f, 0.42f, 0.1f));
-            Box("Fond", bulle.transform, new Vector3(0, 0, 0.01f), new Vector3(0.78f, 0.3f, 0.01f), Mat("Bulle_Blanche", Color.white, null, true), false);
-            Box("Bord", bulle.transform, new Vector3(0, 0, 0.016f), new Vector3(0.8f, 0.32f, 0.01f), Mat("Bulle_Bord", Color.black, null, true), false);
-            var queue = Box("Queue", bulle.transform, new Vector3(0.22f, -0.16f, 0.012f), new Vector3(0.08f, 0.08f, 0.01f), Mat("Bulle_Blanche", Color.white), false);
-            queue.transform.localRotation = Quaternion.Euler(0, 0, 45);
-            var texteBulle = Texte("Texte", bulle.transform, "", Vector3.zero, Quaternion.identity, new Vector2(0.74f, 0.28f), 42, Color.black);
-            texteBulle.fontStyle = FontStyle.Bold;
-
+            // No speech bubbles any more (Bip just flies with you and protects you)
             var lr = root.AddComponent<LineRenderer>();
             lr.widthMultiplier = 0.025f;
             lr.positionCount = 2;
@@ -528,8 +548,6 @@ namespace Skyforge.EditorTools
             lr.enabled = false;
 
             var bip = root.AddComponent<CompanionDrone>();
-            bip.bulle = bulle.transform;
-            bip.texteBulle = texteBulle;
             bip.modele = modele.transform;
             bip.ride = ride;
             bip.laser = lr;

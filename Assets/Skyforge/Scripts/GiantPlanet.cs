@@ -10,12 +10,13 @@ namespace Skyforge
         float _pulse;
         Vector3 _echelle;
 
-        void Awake() => _echelle = transform.localScale;
 
         public void Toucher(Vector3 point)
         {
             if (!Actif) return;
             defi.Touche();
+            // Remember the real size when not already pulsing (it grows from 0 at the start of the challenge)
+            if (_pulse <= 0f) _echelle = transform.localScale;
             _pulse = 1f;
             SkyforgeAudio.PlayAt(SoundType.Bip, point, 0.6f);
         }

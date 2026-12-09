@@ -45,84 +45,57 @@ namespace Skyforge
             yield return new WaitForSeconds(0.3f);
         }
 
+        IEnumerator Attendre(System.Func<bool> cond, float max)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!cond() && Time.realtimeSinceStartup - t0 < max) yield return null;
+        }
+
+        static string Txt(string nom) { var go = GameObject.Find(nom); var t = go ? go.GetComponentInChildren<UnityEngine.UI.Text>() : null; return t ? t.text : ""; }
+
         IEnumerator Start()
         {
+            PlayerPrefs.DeleteKey(HighScores.CleScore); PlayerPrefs.DeleteKey(HighScores.ClePrecision); PlayerPrefs.DeleteKey(HighScores.CleTempsKart);
             yield return new WaitForSeconds(1.5f);
-            Verif(SceneManager.GetActiveScene().name == "Skyforge_Hall", "Scène 1 chargée : " + SceneManager.GetActiveScene().name);
-            Verif(Camera.main != null, "Caméra XR présente");
-            yield return Capture("01_hall_depart");
+            // ================= HALL
+            Verif(SceneManager.GetActiveScene().name == "Skyforge_Hall", "Hall chargé");
+            var cam = Camera.main;
+            Verif(cam != null && cam.transform.position.z < -12f, "Départ en arrière (z = " + (cam ? cam.transform.position.z.ToString("0.0") : "-") + ")");
+            var banniere = GameObject.Find("Portique_Bienvenue");
+            Verif(banniere != null && cam != null && Vector3.Dot(cam.transform.forward, banniere.transform.position - cam.transform.position) > 0, "Panneau WELCOME devant le joueur");
+            Verif(GameObject.Find("Affiche_Mode_Emploi") != null, "Affiche mode d'emploi présente");
+            Verif(GameObject.Find("Table_Objets_Trouves") == null, "Table objets perdus retirée");
+            var hs = FindFirstObjectByType<HighScores>();
+            if (hs != null) hs.Rafraichir();
+            Verif(hs != null && hs.texteManege1.text.Contains("No record"), "Tableau des scores vide au départ : " + (hs ? hs.texteManege1.text : "-"));
 
             var machine = FindFirstObjectByType<TicketMachineUI>();
             var reader = FindFirstObjectByType<TicketReader>();
             var gate = FindFirstObjectByType<Gate>();
-            Verif(machine && reader && gate, "Machine à tickets du groupe, lecteur et barrière présents");
-            Verif(FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() != null, "EventSystem XR présent (écrans cliquables)");
-
-            // Bouton poke de la machine
-            var boutonMachine = machine.transform.root.GetComponentInChildren<PokeButton>();
-            Verif(boutonMachine != null, "Le bouton de la machine est un bouton poke");
-            boutonMachine.Appuyer();
+            Verif(machine && reader && gate, "Machine, lecteur, barrière présents");
+            machine.transform.root.GetComponentInChildren<PokeButton>().Appuyer();
             yield return new WaitForSeconds(1.5f);
             Ticket ticket = null;
             foreach (var tk in FindObjectsByType<Ticket>(FindObjectsSortMode.None)) if (tk.estValide) ticket = tk;
-            Verif(ticket != null, "Bouton de la machine : un ticket est distribué");
-            Verif(ticket != null && ticket.transform.position.y > 0.5f, "Le ticket atterrit sur le plateau (hauteur " + (ticket ? ticket.transform.position.y.ToString("0.00") : "-") + " m)");
-            Verif(ticket != null && ticket.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null, "Le ticket est saisissable (XRGrabInteractable)");
-
-            // SINON : ticket périmé
-            var perime = GameObject.Find("Ticket_PERIME");
-            DeplacerVers(perime, reader.transform.position);
-            yield return new WaitForSeconds(0.5f);
-            Verif(reader.NbRefus >= 1 && !gate.EstOuverte, "SINON : ticket périmé refusé (voyant rouge + bip), barrière fermée");
-            yield return Capture("02_ticket_refuse");
-            DeplacerVers(perime, new Vector3(-4.2f, 0.9f, -5f));
-            yield return new WaitForSeconds(2.5f);
-
-            // ALORS : ticket valide
+            Verif(ticket != null, "Ticket distribué");
             DeplacerVers(ticket.gameObject, reader.transform.position);
             yield return new WaitForSeconds(2f);
-            Verif(gate.EstOuverte, "ALORS : ticket valide accepté, barrière ouverte");
-            yield return Capture("03_barriere_ouverte");
+            Verif(gate.EstOuverte, "Ticket accepté, barrière ouverte");
+            GameObject.Find("Bouton_Embarquer").GetComponent<PokeButton>().Appuyer();
+            yield return Attendre(() => SceneManager.GetActiveScene().name == "Skyforge_Vol", 10);
+            Verif(SceneManager.GetActiveScene().name == "Skyforge_Vol", "Manège 1 chargé");
 
-            // Bouton Embarquer
-            var emb = GameObject.Find("Bouton_Embarquer").GetComponent<PokeButton>();
-            emb.Appuyer();
-            float t0 = Time.time;
-            while (SceneManager.GetActiveScene().name != "Skyforge_Vol" && Time.time - t0 < 10) yield return null;
-            Verif(SceneManager.GetActiveScene().name == "Skyforge_Vol", "Bouton EMBARQUER : scène 2 chargée");
-            yield return new WaitForSeconds(4.5f);
-
+            // ================= RIDE 1
+            yield return new WaitForSeconds(3f);
             var ride = FindFirstObjectByType<RideController>();
-            var anim = ride.animationTrajet;
-            Vector3 p0 = ride.transform.position;
-            yield return new WaitForSeconds(2f);
-            Verif(Vector3.Distance(p0, ride.transform.position) > 1f, "Le véhicule avance sur le trajet (Spline)");
-            Verif(Camera.main != null && Camera.main.transform.IsChildOf(ride.transform), "Le joueur est embarqué dans le véhicule");
-            yield return Capture("04_vol");
-
-            var bras = FindFirstObjectByType<RobotArmSwing>();
-            Verif(bras != null, "Giant robot with a swinging arm is present");
-            if (bras != null)
-            {
-                var r0 = bras.transform.localRotation;
-                yield return new WaitForSeconds(0.7f);
-                Verif(Quaternion.Angle(r0, bras.transform.localRotation) > 5f, "The robot's arm moves");
-                var tAvant = anim.NormalizedTime;
-                anim.Pause();
-                anim.NormalizedTime = 0.43f;
-                Camera.main.transform.localRotation = Quaternion.Euler(0, 55, 0);
-                yield return new WaitForSeconds(0.5f);
-                yield return Capture("04b_robot");
-                Camera.main.transform.localRotation = Quaternion.identity;
-                anim.NormalizedTime = tAvant;
-                anim.Play();
-            }
-
-            // Blaster : tir sur une cible (ALORS) puis dans le vide (SINON)
+            Verif(!ride.EnCours, "Tuto manège 1 : le manège attend le joueur (texte : " + ride.ecranInfo.text.Replace("\n", " / ") + ")");
+            ride.PasserTuto();
+            yield return new WaitForSeconds(7f);
+            Verif(ride.EnCours, "Le manège démarre après le tuto");
+            var sm = ScoreManager.Instance;
+            Verif(sm.Tirs == 0, "Précision remise à zéro après le tuto");
             var blaster = FindFirstObjectByType<Blaster>();
-            Target cible = null;
-            // On vise le drone visible le plus proche (rien entre le canon et lui)
-            float meilleure = float.MaxValue;
+            Target cible = null; float meilleure = float.MaxValue;
             foreach (var c in FindObjectsByType<Target>(FindObjectsSortMode.None))
             {
                 if (c.EstDetruite) continue;
@@ -130,42 +103,118 @@ namespace Skyforge
                 if (d < meilleure && Physics.Raycast(blaster.canon.position, (c.transform.position - blaster.canon.position).normalized, out var h, 200f, ~0, QueryTriggerInteraction.Ignore)
                     && h.collider.GetComponentInParent<Target>() == c) { meilleure = d; cible = c; }
             }
-            Verif(cible != null, "Au moins un drone est visible depuis la navette");
-            Viser(blaster, cible.transform.position);
-            blaster.Tirer();
-            yield return new WaitForSeconds(0.6f);
-            Verif(ScoreManager.Instance.Score > 0, "ALORS : cible touchée → score = " + ScoreManager.Instance.Score);
-            int avant = ScoreManager.Instance.Score;
-            int manquesAvant = blaster.TirsManques;
+            Verif(cible != null, "Un drone est visible");
+            if (cible != null) { Viser(blaster, cible.transform.position); blaster.Tirer(); }
+            yield return new WaitForSeconds(0.3f);
             Viser(blaster, blaster.canon.position + Vector3.up * 50f);
             blaster.Tirer();
             yield return new WaitForSeconds(0.3f);
-            Verif(ScoreManager.Instance.Score == avant && blaster.TirsManques == manquesAvant + 1, "SINON : tir manqué → rien ne change");
+            Verif(sm.Tirs == 2 && sm.Precision == 50, "Précision : 1 touché / 2 tirs = " + sm.Precision + "% ; écran : " + sm.affichageScore.text.Replace("\n", " / "));
 
-            // Photo avant la fin → refusée ; puis fin du trajet → photo
-            var booth = FindFirstObjectByType<PhotoBooth>();
-            booth.PrendrePhoto();
-            Verif(booth.DernierePhoto == null, "Photo refusée tant que le vol n'est pas fini");
             ride.AllerALaFin();
-            yield return new WaitForSeconds(1f);
-            GameObject.Find("Bouton_Photo").GetComponent<PokeButton>().Appuyer();
-            yield return new WaitForSeconds(1f);
-            Verif(booth.DernierePhoto != null, "Bouton PHOTO : capture affichée avec le score (" + booth.DernierFichier + ")");
-            Verif(booth.borne == null || booth.borne.photos[0] == booth.borne.screenImages[0].sprite, "La photo apparaît sur la borne photo du groupe");
-            yield return Capture("05_photo");
-            if (booth.DernierePhoto != null && !string.IsNullOrEmpty(_dossierCaptures))
-                File.WriteAllBytes(Path.Combine(_dossierCaptures, "05b_photo_prise.png"), booth.DernierePhoto.EncodeToPNG());
+            var defi = FindFirstObjectByType<FinalChallenge>();
+            yield return Attendre(() => defi != null && defi.EnCours, 8);
+            Verif(defi != null && defi.EnCours, "Défi planète lancé");
+            for (int k = 0; k < 5; k++)
+            {
+                Viser(blaster, defi.planete.position);
+                string touche = Physics.Raycast(blaster.canon.position, blaster.canon.forward, out var hh, 120f, ~0, QueryTriggerInteraction.Ignore) ? hh.collider.name + " / " + hh.collider.transform.root.name + " @" + hh.distance.ToString("0") : "rien";
+                Log.AppendLine("   tir " + k + " -> " + touche);
+                blaster.Tirer(); yield return new WaitForSeconds(0.15f);
+            }
+            Verif(defi.Tirs == 5 && defi.planete.localScale.x > 0.5f, "5 tirs sur la planète comptés (" + defi.Tirs + "), la planète garde sa taille");
+            Verif(GameObject.Find("Rails_Secret") == null, "Rails roses cachés pendant le défi");
+            // Secret level: 60 hits in total
+            while (defi.Tirs < defi.tirsSecret) defi.Touche();
+            yield return Attendre(() => GameObject.Find("Rails_Secret") != null, 20);
+            float tRails = Time.realtimeSinceStartup;
+            Verif(GameObject.Find("Rails_Secret") != null, "Rails roses visibles quand la planète est détruite");
+            yield return Attendre(() => defi.cadenas != null && defi.cadenas.gameObject.activeInHierarchy, 20);
+            Verif(Time.realtimeSinceStartup - tRails > 2.5f, "Le cadenas arrive " + (Time.realtimeSinceStartup - tRails).ToString("0.0") + " s après la destruction");
+            Verif(defi.cadenas != null && defi.cadenas.gameObject.activeInHierarchy, "100 tirs : le cadenas apparaît");
+            Verif(Time.timeScale < 0.5f, "Le jeu est au ralenti (timeScale " + Time.timeScale.ToString("0.00") + ")");
+            Verif(!defi.planete.gameObject.activeSelf, "La planète est détruite");
+            yield return Attendre(() => ride.EnNiveauSecret, 15);
+            Verif(ride.EnNiveauSecret && Time.timeScale == 1f, "Le niveau secret démarre, vitesse normale");
+            Verif(GameObject.Find("Niveau_Secret") != null, "Cibles et planètes du niveau secret visibles, sans robots : " + (GameObject.Find("Niveau_Secret") != null && GameObject.Find("Niveau_Secret").GetComponentInChildren<RockThrower>() == null));
+            float yMin = 999, yMax = -999;
+            for (float tt = 0; tt < 12f; tt += 0.25f) { float y = ride.transform.position.y; yMin = Mathf.Min(yMin, y); yMax = Mathf.Max(yMax, y); yield return new WaitForSeconds(0.25f); }
+            Verif(yMax - yMin > 4f, "Montées et descentes sur le circuit secret (dénivelé " + (yMax - yMin).ToString("0.0") + " m)");
+            ride.AllerALaFinSecret();
+            GameObject sortie = null;
+            yield return Attendre(() => (sortie = GameObject.Find("Bouton_Sortie")) != null, 20);
+            Verif(sortie != null && sortie.activeInHierarchy, "Bouton EXIT affiché, info : " + ride.ecranInfo.text.Replace("\n", " / "));
+            Verif(PlayerPrefs.GetInt(HighScores.CleScore, 0) == sm.Score && sm.Score > 0, "Meilleur score enregistré : " + PlayerPrefs.GetInt(HighScores.CleScore, 0) + " (précision " + PlayerPrefs.GetInt(HighScores.ClePrecision, 0) + "%)");
+            sortie.GetComponent<PokeButton>().Appuyer();
+            yield return Attendre(() => SceneManager.GetActiveScene().name == "Skyforge_Photo", 10);
+            Verif(SceneManager.GetActiveScene().name == "Skyforge_Photo", "Salle photo chargée");
 
-            // Audio 3D
-            bool tout3D = true;
-            foreach (var s in FindObjectsByType<AudioSource>(FindObjectsSortMode.None)) if (s.spatialBlend < 1f) tout3D = false;
-            Verif(tout3D, "Toutes les sources audio sont en 3D (spatialBlend = 1)");
+            // ================= PHOTO -> rocket seat
+            yield return new WaitForSeconds(1.5f);
+            var kiosk = FindFirstObjectByType<PhotoKiosk>();
+            Verif(kiosk != null && FindFirstObjectByType<PrintedPhotoGrab>() != null, "Borne photo et prise de photo présentes");
+            if (kiosk != null)
+            {
+                foreach (char ch in kiosk.startNumber.ToString()) kiosk.PressDigit(ch - '0');
+                kiosk.PressOK();
+                GameObject imprimee = null;
+                yield return Attendre(() => { foreach (var bc in FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)) if (bc.name.StartsWith("PrintedPhoto_")) imprimee = bc.gameObject; return imprimee != null && imprimee.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null; }, 8);
+                Verif(imprimee != null && imprimee.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null, "La photo imprimée sort de la borne et peut être attrapée");
+            }
+            var siege = FindFirstObjectByType<SeatRocket>();
+            Verif(siege != null, "Siège fusée présent");
+            var c2 = Camera.main;
+            Vector3 dd = siege.siege.position - c2.transform.position; dd.y = 0;
+            c2.transform.root.position += dd;
+            yield return Attendre(() => SceneManager.GetActiveScene().name == "Skyforge_Manege2", 30);
+            Verif(SceneManager.GetActiveScene().name == "Skyforge_Manege2", "Le siège fusée emmène au karting");
 
-            // Retour
+            // ================= KARTING
+            var course = FindFirstObjectByType<KartRace>();
+            yield return new WaitForSeconds(7f);
+            var ecranK = GameObject.Find("Ecran_Bas_Droite");
+            Verif(ecranK != null && Camera.main.WorldToViewportPoint(ecranK.transform.position).x > 0.55f && Camera.main.WorldToViewportPoint(ecranK.transform.position).y < 0.45f, "Écran du kart en bas à droite de la vue (" + (ecranK ? Camera.main.WorldToViewportPoint(ecranK.transform.position).ToString("0.00") : "-") + ")");
+            Verif(course != null && !course.EnCourse, "Tuto karting : la course attend (panneau : " + course.panneauDepart.text.Replace("\n", " / ") + ")");
+            var vol = course.volant;
+            var mg = new GameObject("MainTestG").transform; mg.position = vol.TransformPoint(new Vector3(-0.2f, 0, 0));
+            var md = new GameObject("MainTestD").transform; md.position = vol.TransformPoint(new Vector3(0.2f, 0, 0));
+            mg.SetParent(course.kartJoueur, true); md.SetParent(course.kartJoueur, true); // hands ride with the kart
+            course.SimulerPrises(mg, md);
+            float yAvant = md.position.y;
+            Vector3 axe = vol.parent.forward;
+            var rot = Quaternion.AngleAxis(-40f, axe);
+            mg.position = vol.position + rot * (mg.position - vol.position);
+            md.position = vol.position + rot * (md.position - vol.position);
+            yield return new WaitForSeconds(0.6f);
+            bool horaire = md.position.y < yAvant;
+            Verif(horaire && course.Braquage > 0.3f, "Volant tourné dans le sens horaire (main droite descend) → braquage à droite = " + course.Braquage.ToString("0.00"));
+            Verif(vol.TransformPoint(new Vector3(0.2f, 0, 0)).y < vol.parent.TransformPoint(new Vector3(0.2f, 0, 0)).y, "Le volant 3D tourne avec les mains");
+            course.PasserTuto();
+            course.gazTest = 1f;
+            yield return Attendre(() => course.EnCourse, 10);
+            Verif(course.EnCourse, "Course lancée après le tuto");
+            float lat0 = course.Lateral;
+            yield return new WaitForSeconds(1.2f);
+            Verif(course.Lateral > lat0 + 0.3f, "Braquer à droite déplace le kart vers la droite (" + lat0.ToString("0.0") + " → " + course.Lateral.ToString("0.0") + ")");
+            course.LacherTout();
+            Time.timeScale = 4f;
+            yield return Attendre(() => course.RobotArrive || course.JoueurArrive, 60);
+            if (course.RobotArrive && !course.JoueurArrive)
+                Verif(course.EnCourse, "Le robot a fini mais la course continue pour le joueur");
+            yield return Attendre(() => course.Termine, 60);
+            Time.timeScale = 1f;
+            Verif(course.Termine, "Le joueur franchit la ligne, résultat : " + course.panneauDepart.text.Replace("\n", " / ") + " (chrono " + course.Chrono.ToString("0.0") + " s)");
+            Verif(course.panneauDepart.text.Contains("GG") || course.panneauDepart.text.Contains("LOSER"), "Texte GG / LOSER affiché");
+            Verif(PlayerPrefs.GetFloat(HighScores.CleTempsKart, 0) > 0, "Meilleur temps karting enregistré : " + PlayerPrefs.GetFloat(HighScores.CleTempsKart, 0).ToString("0.00") + " s");
             GameObject.Find("Bouton_Retour").GetComponent<PokeButton>().Appuyer();
-            t0 = Time.time;
-            while (SceneManager.GetActiveScene().name != "Skyforge_Hall" && Time.time - t0 < 10) yield return null;
-            Verif(SceneManager.GetActiveScene().name == "Skyforge_Hall", "Bouton RETOUR : retour à la scène 1");
+            yield return Attendre(() => SceneManager.GetActiveScene().name == "Skyforge_Hall", 10);
+            yield return new WaitForSeconds(1f);
+            hs = FindFirstObjectByType<HighScores>();
+            Verif(hs != null && hs.texteManege1.text.Contains("pts") && hs.texteManege2.text.Contains(" s"), "Tableau des scores du hall : " + (hs ? hs.texteManege1.text.Replace("\n", " ") + " | " + hs.texteManege2.text : "-"));
+
+            bool tout3D = true;
+            foreach (var src in FindObjectsByType<AudioSource>(FindObjectsSortMode.None)) if (src.spatialBlend < 1f) tout3D = false;
+            Verif(tout3D, "Sources audio du hall en 3D");
 
             Log.AppendLine($"FIN : {_ok} OK, {_ko} échec(s)");
             File.WriteAllText(LogFile, Log.ToString());

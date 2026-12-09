@@ -25,8 +25,13 @@ namespace Skyforge
             AudioListener.volume = 1f;
             var cfg = AudioSettings.GetConfiguration();
             AudioSettings.Reset(cfg); // reopens the audio output (this stops all sounds)
-            foreach (var s in FindObjectsByType<SpatialSound>(FindObjectsSortMode.None))
+            // Generated clips are invalid after a reset (that's why the blaster "pew pew" disappeared): rebuild them
+            SkyforgeAudio.ViderCache();
+            foreach (var s in FindObjectsByType<SpatialSound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                s.Rafraichir();
                 if (s.enBoucle && s.jouerAuDemarrage) { s.Source.Stop(); s.Jouer(); }
+            }
         }
     }
 }

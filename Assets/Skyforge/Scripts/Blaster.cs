@@ -54,28 +54,40 @@ namespace Skyforge
                 fin = hit.point;
                 cible.Toucher();
                 if (ScoreManager.Instance != null) ScoreManager.Instance.AjouterPoints(cible.points);
+                Compter(true);
             }
             else if (hit.collider != null && hit.collider.GetComponentInParent<GiantPlanet>() is GiantPlanet planete && planete.Actif)
             {
                 // SINON SI : the giant final planet -> one more hit
                 fin = hit.point;
                 planete.Toucher(hit.point);
+                Compter(true);
             }
             else if (hit.collider != null && hit.collider.GetComponentInParent<MoonRock>() is MoonRock roche)
             {
                 // SINON SI : moon rock shot down -> bonus
                 fin = hit.point;
                 roche.Detruire();
+                Compter(true);
             }
             else
             {
                 // SINON : rien ne se passe (on compte juste le tir manqué)
                 if (hit.collider != null) fin = hit.point;
                 TirsManques++;
+                Compter(false);
             }
 
             if (laser != null) StartCoroutine(Flash(fin));
         }
+
+        /// <summary>Accuracy counter. Shots fired before the ride starts are training.</summary>
+        static void Compter(bool reussi)
+        {
+            if (ScoreManager.Instance != null) ScoreManager.Instance.EnregistrerTir(reussi);
+        }
+
+        public bool EstTenu => _grab != null && _grab.isSelected;
 
         IEnumerator Flash(Vector3 fin)
         {

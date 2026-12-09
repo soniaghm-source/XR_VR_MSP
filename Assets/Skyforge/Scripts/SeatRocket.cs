@@ -51,9 +51,11 @@ namespace Skyforge
             {
                 if (panneau != null) panneau.text = Loc.F("HOLD ON TIGHT!\n{0}", i);
                 SkyforgeAudio.PlayAt(SoundType.Bip, siege.position, 0.8f);
+                Vibration.Vibrer(0.25f + 0.2f * (3 - i), 0.25f); // a pulse on each count, stronger and stronger
                 for (float t = 0; t < 1f; t += Time.deltaTime)
                 {
                     siege.position = depart + Random.insideUnitSphere * 0.01f * (4 - i);
+                    if (i == 1) Vibration.Vibrer(0.35f, 0.1f); // engines warming up
                     if (trappe != null && i == 2) trappe.localPosition += ouvertureTrappe * Time.deltaTime;
                     yield return null;
                 }
@@ -70,10 +72,12 @@ namespace Skyforge
                 h += v * Time.deltaTime;
                 siege.position = depart + Vector3.up * h + Random.insideUnitSphere * 0.006f;
                 foreach (var f in flammes) if (f != null) f.transform.localScale = new Vector3(1f, 0.8f + Random.value * 0.5f, 1f);
+                Vibration.Vibrer(0.6f + 0.4f * (v / 6f), 0.1f); // lift-off: strong rumble
                 son -= Time.deltaTime;
                 if (son <= 0f) { son = 0.6f; SkyforgeAudio.PlayAt(SoundType.Souffle, siege.position, 0.8f); }
                 yield return null;
             }
+            Vibration.Vibrer(0f, 0.01f);
             rig.SetParent(null, true);
             SceneManager.LoadScene(sceneSuivante);
         }

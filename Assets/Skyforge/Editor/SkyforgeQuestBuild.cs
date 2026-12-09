@@ -51,7 +51,7 @@ namespace Skyforge.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(ApkPath));
             var opts = new BuildPlayerOptions
             {
-                scenes = new[] { SkyforgeSceneBuilder.HallScene, SkyforgeSceneBuilder.VolScene },
+                scenes = new[] { SkyforgeSceneBuilder.HallScene, SkyforgeSceneBuilder.VolScene, SkyforgeSceneBuilder.PhotoScene, SkyforgeSceneBuilder.Manege2Scene },
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,

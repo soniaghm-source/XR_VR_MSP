@@ -55,6 +55,18 @@ namespace Skyforge
                 cible.Toucher();
                 if (ScoreManager.Instance != null) ScoreManager.Instance.AjouterPoints(cible.points);
             }
+            else if (hit.collider != null && hit.collider.GetComponentInParent<GiantPlanet>() is GiantPlanet planete && planete.Actif)
+            {
+                // SINON SI : the giant final planet -> one more hit
+                fin = hit.point;
+                planete.Toucher(hit.point);
+            }
+            else if (hit.collider != null && hit.collider.GetComponentInParent<MoonRock>() is MoonRock roche)
+            {
+                // SINON SI : moon rock shot down -> bonus
+                fin = hit.point;
+                roche.Detruire();
+            }
             else
             {
                 // SINON : rien ne se passe (on compte juste le tir manqué)

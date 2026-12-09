@@ -24,7 +24,7 @@ namespace Skyforge.EditorTools
     /// Relancer ce menu ÉCRASE les scènes Skyforge_Hall et Skyforge_Vol.
     /// </summary>
     [InitializeOnLoad]
-    public static class SkyforgeSceneBuilder
+    public static partial class SkyforgeSceneBuilder
     {
         public const string Root = "Assets/Skyforge";
         public const string ScenesDir = Root + "/Scenes";
@@ -67,11 +67,15 @@ namespace Skyforge.EditorTools
             var ticketPrefab = CreerPrefabTicket();
             ConstruireHall(ticketPrefab);
             ConstruireVol();
+            ConstruirePhoto();
+            ConstruireManege2();
 
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(HallScene, true),
                 new EditorBuildSettingsScene(VolScene, true),
+                new EditorBuildSettingsScene(PhotoScene, true),
+                new EditorBuildSettingsScene(Manege2Scene, true),
             };
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(HallScene);
@@ -211,6 +215,7 @@ namespace Skyforge.EditorTools
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
+            if (Loc.Existe(content)) tgo.AddComponent<LocalizedText>().cle = content;
             return t;
         }
 
@@ -315,11 +320,16 @@ namespace Skyforge.EditorTools
         static void ConstruireHall(GameObject ticketPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Lumieres(new Color(0.35f, 0.38f, 0.45f));
+            Lumieres(new Color(0.22f, 0.23f, 0.28f));
+            GameObject.Find("Soleil").GetComponent<Light>().intensity = 0.5f;
 
             var env = new GameObject("Environnement").transform;
-            var sol = Mat("Sol_Hall", new Color(0.18f, 0.2f, 0.24f));
-            var mur = Mat("Mur_Hall", new Color(0.1f, 0.14f, 0.2f));
+            // Dark, plain colours (dark universe)
+            var sol = MatBrillant("Sol_Hall_Sombre", new Color(0.06f, 0.065f, 0.08f), 0.7f, 0.2f);
+            var mur = MatBrillant("Mur_Hall_Sombre", new Color(0.07f, 0.075f, 0.1f), 0.3f, 0f);
+            var murLong = mur;
+            var murCloison = mur;
+            var plafond = Mat("Plafond_Hall_Sombre", new Color(0.03f, 0.03f, 0.04f));
             var accent = Mat("Accent_Turquoise", new Color(0.1f, 0.8f, 0.9f), new Color(0.1f, 0.9f, 1f) * 1.5f);
             var orange = Mat("Accent_Orange", new Color(1f, 0.5f, 0.1f), new Color(1f, 0.45f, 0.05f) * 1.5f);
 
@@ -327,21 +337,24 @@ namespace Skyforge.EditorTools
             var solHall = Box("Sol_Hall", env, new Vector3(0, -0.05f, -7.5f), new Vector3(16, 0.1f, 15), sol);
             solHall.AddComponent<TeleportationArea>().interactionLayers = 1 << 31; // couche "Teleport" du rig Starter Assets
             // Sol d'embarquement : téléportation activée seulement quand la barrière est ouverte
-            var solEmb = Box("Sol_Embarquement", env, new Vector3(0, -0.05f, 6f), new Vector3(16, 0.1f, 12), Mat("Sol_Embarquement", new Color(0.12f, 0.16f, 0.22f)));
+            var solEmb = Box("Sol_Embarquement", env, new Vector3(0, -0.05f, 6f), new Vector3(16, 0.1f, 12), MatBrillant("Sol_Emb_Sombre", new Color(0.05f, 0.055f, 0.07f), 0.7f, 0.2f));
             var tpEmb = solEmb.AddComponent<TeleportationArea>();
             tpEmb.interactionLayers = 1 << 31;
             tpEmb.enabled = false;
 
-            Box("Mur_Gauche", env, new Vector3(-8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), mur);
-            Box("Mur_Droit", env, new Vector3(8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), mur);
+            Box("Mur_Gauche", env, new Vector3(-8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), murLong);
+            Box("Mur_Droit", env, new Vector3(8, 2.5f, -1.5f), new Vector3(0.3f, 5, 27), murLong);
             Box("Mur_Fond", env, new Vector3(0, 2.5f, 12), new Vector3(16, 5, 0.3f), mur);
             Box("Mur_Entree", env, new Vector3(0, 2.5f, -15), new Vector3(16, 5, 0.3f), mur);
-            Box("Plafond", env, new Vector3(0, 5.05f, -1.5f), new Vector3(16, 0.1f, 27), mur);
-            Box("Neon_Gauche", env, new Vector3(-7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.08f, 26), accent, false);
-            Box("Neon_Droit", env, new Vector3(7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.08f, 26), accent, false);
+            Box("Plafond", env, new Vector3(0, 5.05f, -1.5f), new Vector3(16, 0.1f, 27), plafond);
+            // Thin cold neon lines
+            Box("Neon_Gauche", env, new Vector3(-7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.05f, 26), accent, false);
+            Box("Neon_Droit", env, new Vector3(7.8f, 4.5f, -1.5f), new Vector3(0.05f, 0.05f, 26), accent, false);
+            Box("Neon_Sol_G", env, new Vector3(-7.8f, 0.05f, -1.5f), new Vector3(0.05f, 0.03f, 26), accent, false);
+            Box("Neon_Sol_D", env, new Vector3(7.8f, 0.05f, -1.5f), new Vector3(0.05f, 0.03f, 26), accent, false);
             // Cloison avec l'ouverture de la barrière (x entre -1.2 et 1.2)
-            Box("Cloison_Gauche", env, new Vector3(-4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), mur);
-            Box("Cloison_Droite", env, new Vector3(4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), mur);
+            Box("Cloison_Gauche", env, new Vector3(-4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), murCloison);
+            Box("Cloison_Droite", env, new Vector3(4.6f, 1.25f, 0), new Vector3(6.8f, 2.5f, 0.2f), murCloison);
             for (int i = 0; i < 4; i++)
             {
                 var l = new GameObject("Lumiere_Hall_" + i).AddComponent<Light>();
@@ -356,7 +369,7 @@ namespace Skyforge.EditorTools
 
             // Panneau d'instructions
             Note("Panneau_Instructions", env, new Vector3(0, 1.8f, -11f), Quaternion.identity,
-                "BIENVENUE, RECRUE !\n1. Prenez un ticket au distributeur\n2. Posez-le sur le lecteur\n3. Passez la barrière et EMBARQUEZ");
+                "WELCOME, RECRUIT!\n1. Get a ticket from the machine\n2. Place it on the reader\n3. Go through the gate and BOARD");
 
             // ---------- Machine à tickets du groupe (Assets/Prefabs/Machine.prefab), sinon distributeur de secours
             if (!PlacerMachineDuGroupe(ticketPrefab))
@@ -364,7 +377,7 @@ namespace Skyforge.EditorTools
             var distrib = Empty("Distributeur_Tickets", null, new Vector3(-2.6f, 0, -3.5f));
             Box("Corps", distrib.transform, new Vector3(0, 0.75f, 0), new Vector3(0.7f, 1.5f, 0.5f), Mat("Distributeur", new Color(0.15f, 0.3f, 0.45f)));
             Box("Bandeau", distrib.transform, new Vector3(0, 1.42f, -0.255f), new Vector3(0.66f, 0.1f, 0.01f), orange, false);
-            Texte("Ecran", distrib.transform, "TICKETS\nAppuyez sur le bouton", new Vector3(0, 1.28f, -0.26f), Quaternion.identity, new Vector2(0.6f, 0.18f), 50, Color.white);
+            Texte("Ecran", distrib.transform, "TICKETS\nPress the button", new Vector3(0, 1.28f, -0.26f), Quaternion.identity, new Vector2(0.6f, 0.18f), 50, Color.white);
             var btnTicket = Bouton("Ticket", distrib.transform, "TICKET", new Vector3(0, 1.05f, -0.27f), Quaternion.identity, orange);
             Box("Plateau", distrib.transform, new Vector3(0, 0.78f, -0.4f), new Vector3(0.4f, 0.03f, 0.3f), Mat("Metal_Sombre", Color.black));
             Box("Rebord", distrib.transform, new Vector3(0, 0.82f, -0.54f), new Vector3(0.4f, 0.06f, 0.02f), Mat("Metal_Sombre", Color.black));
@@ -381,7 +394,7 @@ namespace Skyforge.EditorTools
             var table = Empty("Table_Objets_Trouves", null, new Vector3(-4.2f, 0, -5f));
             Box("Plateau", table.transform, new Vector3(0, 0.75f, 0), new Vector3(0.9f, 0.05f, 0.6f), Mat("Bois", new Color(0.4f, 0.28f, 0.18f)));
             Box("Pied", table.transform, new Vector3(0, 0.37f, 0), new Vector3(0.1f, 0.74f, 0.1f), Mat("Metal_Sombre", Color.black));
-            Texte("Etiquette", table.transform, "Objets trouvés", new Vector3(0, 0.95f, 0.25f), Quaternion.identity, new Vector2(0.8f, 0.12f), 60, Color.white);
+            Texte("Etiquette", table.transform, "Lost and found", new Vector3(0, 0.95f, 0.25f), Quaternion.identity, new Vector2(0.8f, 0.12f), 60, Color.white);
             var perime = (GameObject)PrefabUtility.InstantiatePrefab(ticketPrefab);
             perime.name = "Ticket_PERIME";
             perime.transform.position = new Vector3(-4.2f, 0.80f, -5f);
@@ -420,7 +433,7 @@ namespace Skyforge.EditorTools
             reader.matVoyantOk = Mat("Voyant_Vert", new Color(0.1f, 1f, 0.2f), new Color(0.1f, 1f, 0.2f) * 3f);
             reader.matVoyantErreur = Mat("Voyant_Rouge", new Color(1f, 0.1f, 0.1f), new Color(1f, 0.05f, 0.05f) * 3f);
             voyant.GetComponent<Renderer>().sharedMaterial = reader.matVoyantAttente;
-            reader.ecran = Texte("Ecran_Lecteur", lecteurGo.transform, "POSEZ VOTRE TICKET ICI", new Vector3(0, 1.45f, 0.1f), Quaternion.identity, new Vector2(0.6f, 0.25f), 45, Color.white);
+            reader.ecran = Texte("Ecran_Lecteur", lecteurGo.transform, "PLACE YOUR TICKET HERE", new Vector3(0, 1.45f, 0.1f), Quaternion.identity, new Vector2(0.6f, 0.25f), 45, Color.white);
             reader.sonValidation = Son("Son_Validation", lecteurGo.transform, new Vector3(0, 1.1f, 0), SoundType.Validation);
             reader.sonErreur = Son("Son_Erreur", lecteurGo.transform, new Vector3(0, 1.1f, 0), SoundType.Erreur);
 
@@ -438,7 +451,7 @@ namespace Skyforge.EditorTools
             var pupitre = Empty("Pupitre_Embarquement", null, new Vector3(0, 0, 4f));
             Box("Pied", pupitre.transform, new Vector3(0, 0.5f, 0.1f), new Vector3(0.6f, 1.0f, 0.3f), Mat("Metal_Clair", Color.gray));
             Box("Plateau", pupitre.transform, new Vector3(0, 1.1f, 0.05f), new Vector3(0.7f, 0.4f, 0.1f), Mat("Distributeur", Color.blue));
-            var btnEmb = Bouton("Embarquer", pupitre.transform, "EMBARQUER", new Vector3(0, 1.05f, -0.01f), Quaternion.identity, Mat("Bouton_Vert", new Color(0.1f, 0.9f, 0.3f), new Color(0.05f, 0.6f, 0.15f)));
+            var btnEmb = Bouton("Embarquer", pupitre.transform, "BOARD", new Vector3(0, 1.05f, -0.01f), Quaternion.identity, Mat("Bouton_Vert", new Color(0.1f, 0.9f, 0.3f), new Color(0.05f, 0.6f, 0.15f)));
             var loaderGo = new GameObject("Gestion_Scenes");
             var loader = loaderGo.AddComponent<SceneLoader>();
             UnityEventTools.AddStringPersistentListener(btnEmb.onPressed, loader.ChargerScene, "Skyforge_Vol");
@@ -450,6 +463,23 @@ namespace Skyforge.EditorTools
             // Pour la remplacer : glissez un fichier dans "Clip Perso".
             var musique = Son("MusiqueHall", env, new Vector3(0, 3.5f, -6f), SoundType.Musique, true, true, 0.55f, 45f);
             musique.distanceMin = 10f;
+
+            // ---------- Language kiosk (near the spawn)
+            {
+                var posL = new Vector3(2.2f, 0, -7.6f);
+                var borneL = Empty("Borne_Langues", null, posL, Quaternion.LookRotation(posL - new Vector3(0, 0, -9.5f)));
+                Box("Pied", borneL.transform, new Vector3(0, 0.5f, 0.05f), new Vector3(0.85f, 1f, 0.12f), Mat("Metal_Sombre", Color.black));
+                Box("Ecran", borneL.transform, new Vector3(0, 1.45f, 0.06f), new Vector3(0.85f, 0.45f, 0.05f), Mat("Metal_Sombre", Color.black));
+                Texte("Titre", borneL.transform, "LANGUAGE", new Vector3(0, 1.5f, 0.03f), Quaternion.identity, new Vector2(0.8f, 0.15f), 80, new Color(0.4f, 0.9f, 1f));
+                Texte("Sous_Titre", borneL.transform, "Language / Langue / Idioma", new Vector3(0, 1.36f, 0.03f), Quaternion.identity, new Vector2(0.8f, 0.1f), 40, Color.white);
+                var sel = borneL.AddComponent<LanguageSelector>();
+                var bEn = Bouton("English", borneL.transform, "ENGLISH", new Vector3(-0.27f, 1.05f, -0.01f), Quaternion.identity, Mat("Bouton_Bleu", new Color(0.2f, 0.5f, 1f), new Color(0.1f, 0.3f, 0.8f)));
+                var bFr = Bouton("Francais", borneL.transform, "FRANÇAIS", new Vector3(0f, 1.05f, -0.01f), Quaternion.identity, Mat("Bouton_Blanc", new Color(0.95f, 0.95f, 1f), new Color(0.4f, 0.4f, 0.45f)));
+                var bPt = Bouton("Portugues", borneL.transform, "PORTUGUÊS", new Vector3(0.27f, 1.05f, -0.01f), Quaternion.identity, Mat("Bouton_Rouge", new Color(1f, 0.25f, 0.2f), new Color(0.6f, 0.1f, 0.05f)));
+                UnityEventTools.AddPersistentListener(bEn.onPressed, sel.ChoisirAnglais);
+                UnityEventTools.AddPersistentListener(bFr.onPressed, sel.ChoisirFrancais);
+                UnityEventTools.AddPersistentListener(bPt.onPressed, sel.ChoisirPortugais);
+            }
 
             // ---------- Joueur
             AjouterRig(new Vector3(0, 0, -9f), Quaternion.identity);
@@ -463,7 +493,8 @@ namespace Skyforge.EditorTools
         static void ConstruireVol()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Lumieres(new Color(0.25f, 0.25f, 0.35f));
+            Lumieres(new Color(0.12f, 0.11f, 0.16f));
+            GameObject.Find("Soleil").GetComponent<Light>().intensity = 0.55f;
             var accent = Mat("Accent_Turquoise", Color.cyan);
             var orange = Mat("Accent_Orange", new Color(1f, 0.5f, 0.1f));
 
@@ -533,7 +564,7 @@ namespace Skyforge.EditorTools
             anim.Container = container;
             anim.Loop = SplineAnimate.LoopMode.Once;
             anim.PlayOnAwake = false;
-            anim.Duration = 70f;
+            anim.Duration = 55f;
             anim.Alignment = SplineAnimate.AlignmentMode.SplineElement;
             var coque = Mat("Wagon_Noir", new Color(0.03f, 0.03f, 0.04f));
             coque.SetFloat("_Smoothness", 0.85f);
@@ -550,14 +581,15 @@ namespace Skyforge.EditorTools
             // Console de bord (face au joueur)
             var console = Empty("Console", veh.transform, new Vector3(0, 0, 0.75f));
             Box("Pupitre", console.transform, new Vector3(0, 0.45f, 0.05f), new Vector3(1.2f, 0.9f, 0.12f), Mat("Metal_Sombre", Color.black), false);
-            var scoreTxt = Texte("Ecran_Score", console.transform, "SCORE : 0", new Vector3(-0.3f, 1.2f, 0.1f), Quaternion.identity, new Vector2(0.5f, 0.25f), 55, new Color(0.4f, 1f, 1f));
-            var infoTxt = Texte("Ecran_Info", console.transform, "Préparez-vous...", new Vector3(0.3f, 1.2f, 0.1f), Quaternion.identity, new Vector2(0.55f, 0.25f), 45, new Color(1f, 0.8f, 0.4f));
-            var photoBtn = Bouton("Photo", console.transform, "PHOTO", new Vector3(-0.25f, 0.8f, -0.02f), Quaternion.identity, Mat("Bouton_Bleu", new Color(0.2f, 0.5f, 1f), new Color(0.1f, 0.3f, 0.8f)));
-            var retourBtn = Bouton("Retour", console.transform, "RETOUR AU HALL", new Vector3(0.25f, 0.8f, -0.02f), Quaternion.identity, Mat("Bouton_Rouge", new Color(1f, 0.25f, 0.2f), new Color(0.6f, 0.1f, 0.05f)));
+            var scoreTxt = Texte("Ecran_Score", console.transform, "SCORE: 0", new Vector3(-0.3f, 1.2f, 0.1f), Quaternion.identity, new Vector2(0.5f, 0.25f), 55, new Color(0.4f, 1f, 1f));
+            var infoTxt = Texte("Ecran_Info", console.transform, "Get ready...", new Vector3(0.3f, 1.2f, 0.1f), Quaternion.identity, new Vector2(0.55f, 0.25f), 45, new Color(1f, 0.8f, 0.4f));
 
             // Blaster sur son support
             var support = Empty("Support_Blaster", console.transform, new Vector3(0.5f, 0.95f, -0.15f));
             var blasterGo = CreerBlaster(support.transform, accent, orange);
+            // Second blaster for the left hand
+            var supportG = Empty("Support_Blaster_Gauche", console.transform, new Vector3(-0.5f, 0.95f, -0.15f));
+            CreerBlaster(supportG.transform, accent, orange).name = "Blaster_Gauche";
 
             // Joueur assis dans le véhicule
             var rig = AjouterRig(new Vector3(0, 0, -0.35f), Quaternion.identity, veh.transform);
@@ -574,14 +606,14 @@ namespace Skyforge.EditorTools
             ride.animationTrajet = anim;
             ride.ecranInfo = infoTxt;
             ride.moteur = moteur;
-            ride.activerALArrivee = new[] { photoBtn.gameObject, retourBtn.gameObject };
+
 
             // ---------- Cibles le long du trajet
             var cibles = new GameObject("Cibles").transform;
             var rouge = Mat("Cible_Rouge", new Color(1f, 0.15f, 0.1f), new Color(1f, 0.1f, 0.05f) * 2f);
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 26; i++)
             {
-                float t = 0.08f + i * 0.065f;
+                float t = 0.05f + i * 0.033f;
                 Vector3 pos = (Vector3)container.EvaluatePosition(t);
                 Vector3 tan = ((Vector3)container.EvaluateTangent(t)).normalized;
                 Vector3 cote = Vector3.Cross(Vector3.up, tan).normalized;
@@ -644,50 +676,28 @@ namespace Skyforge.EditorTools
                 }
             }
 
-            // ---------- Zone photo finale
-            Vector3 fin = (Vector3)container.EvaluatePosition(1f);
-            Vector3 finTan = ((Vector3)container.EvaluateTangent(1f)).normalized;
-            Vector3 posStudio = fin + finTan * 7f;
-            var studio = Empty("Zone_Photo", null, posStudio, Quaternion.LookRotation(posStudio - fin));
-            Box("Portique", studio.transform, new Vector3(0, 1.5f, 0.3f), new Vector3(5f, 4f, 0.3f), Mat("Mur_Hall", Color.black));
-            Texte("Titre", studio.transform, "ZONE PHOTO", new Vector3(0, 3.25f, 0.1f), Quaternion.identity, new Vector2(4, 0.5f), 300, new Color(1f, 0.7f, 0.25f));
-            var cadre = Box("Cadre_Photo", studio.transform, new Vector3(0, 1.6f, 0.1f), new Vector3(3.2f, 2f, 1f), Mat("Photo_Vierge", new Color(0.1f, 0.1f, 0.1f), null, true), false, PrimitiveType.Quad);
-            cadre.transform.localRotation = Quaternion.identity;
-            var scorePhoto = Texte("Score_Photo", studio.transform, "Votre photo apparaîtra ici", new Vector3(0, 0.25f, 0.1f), Quaternion.identity, new Vector2(4, 0.5f), 200, Color.white);
-            var camGo = Empty("Camera_Photo", studio.transform, new Vector3(2.0f, 1.8f, -0.2f));
-            camGo.transform.LookAt(fin + Vector3.up * 1.0f);
-            var cam = camGo.AddComponent<Camera>();
-            cam.enabled = false; // rendu uniquement quand on prend la photo
-            cam.fieldOfView = 50;
-            var flash = Empty("Flash", studio.transform, new Vector3(2.0f, 2.1f, -0.3f)).AddComponent<Light>();
-            flash.type = LightType.Point; flash.range = 12; flash.intensity = 8; flash.enabled = false;
-            var booth = studio.AddComponent<PhotoBooth>();
-            // Borne photo du groupe (Assets/Prefabs/PhotoKiosk.prefab) à côté de l'arrivée, face au siège
-            var kioskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/PhotoKiosk.prefab");
-            if (kioskPrefab != null)
+            // ---------- Enemy robots throwing moon rocks
+            var prefabRoche = CreerPrefabRoche();
+            var ennemis = new GameObject("Robots_Ennemis").transform;
+            float[] tRobots = { 0.12f, 0.25f, 0.36f, 0.55f, 0.66f, 0.78f, 0.88f };
+            for (int i = 0; i < tRobots.Length; i++)
             {
-                Vector3 droite = Vector3.Cross(Vector3.up, finTan).normalized;
-                Vector3 siege = fin - finTan * 0.35f;
-                Vector3 posBorne = siege + droite * 1.8f + finTan * 0.4f;
-                posBorne.y = 0f;
-                var borne = (GameObject)PrefabUtility.InstantiatePrefab(kioskPrefab);
-                Vector3 regard = posBorne - new Vector3(siege.x, 0, siege.z);
-                borne.transform.SetPositionAndRotation(posBorne, Quaternion.LookRotation(regard));
-                Box("Plateforme_Borne", borne.transform, new Vector3(0, -0.05f, 0), new Vector3(2.2f, 0.1f, 1.4f), Mat("Metal_Sombre", Color.black), false);
-                booth.borne = borne.GetComponentInChildren<PhotoKiosk>();
+                Vector3 p = (Vector3)container.EvaluatePosition(tRobots[i]);
+                Vector3 tg = ((Vector3)container.EvaluateTangent(tRobots[i])).normalized;
+                Vector3 cote = Vector3.Cross(Vector3.up, tg).normalized * (i % 2 == 0 ? -1f : 1f);
+                Vector3 pos = p + cote * (9f + (i % 3) * 3f) + tg * 12f + Vector3.up * (2f + (i % 3) * 1.5f);
+                CreerRobotEnnemi(ennemis, pos, prefabRoche, i);
             }
-            booth.cameraPhoto = cam;
-            booth.cadrePhoto = cadre.GetComponent<Renderer>();
-            booth.texteScore = scorePhoto;
-            booth.trajet = ride;
-            booth.flash = flash;
-            UnityEventTools.AddPersistentListener(photoBtn.onPressed, booth.PrendrePhoto);
 
-            // ---------- Score + retour
+            // ---------- Companion drone "Bip" (the group's drone model)
+            ConstruireCompagnon(veh.transform, ride);
+
+            // ---------- Final challenge: giant planet + automatic photo + EXIT
+            ConstruireDefiFinal((Vector3)container.EvaluatePosition(1f), ((Vector3)container.EvaluateTangent(1f)).normalized, infoTxt, console.transform, ride);
+
+            // ---------- Score
             var gestion = new GameObject("Gestion_Jeu");
             gestion.AddComponent<ScoreManager>().affichageScore = scoreTxt;
-            var loader = gestion.AddComponent<SceneLoader>();
-            UnityEventTools.AddStringPersistentListener(retourBtn.onPressed, loader.ChargerScene, "Skyforge_Hall");
 
             AjouterEventSystemXR();
             AjouterSimulateur();
@@ -730,7 +740,7 @@ namespace Skyforge.EditorTools
             var sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
             if (sky == null) { sky = new Material(Shader.Find("Skybox/Panoramic")); AssetDatabase.CreateAsset(sky, skyPath); }
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
-            sky.SetFloat("_Exposure", 1.3f);
+            sky.SetFloat("_Exposure", 0.6f);
             sky.SetFloat("_Mapping", 1f); // latitude-longitude
             sky.SetFloat("_ImageType", 0f); // 360°
             EditorUtility.SetDirty(sky);
@@ -740,6 +750,8 @@ namespace Skyforge.EditorTools
         /// <summary>The group's own music file (first audio file found in Assets/Audio or Assets/Skyforge).</summary>
         static AudioClip TrouverMusique()
         {
+            var choisie = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Musique_Manege_MainTheme.mp3");
+            if (choisie != null) return choisie;
             foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio", "Assets/Skyforge" }))
                 return AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
             return null;
@@ -778,6 +790,98 @@ namespace Skyforge.EditorTools
             spot.type = LightType.Point; spot.range = 3f; spot.intensity = 2f; spot.color = new Color(1f, 0.8f, 0.95f);
             spot.transform.SetParent(root.transform, false);
             spot.transform.localPosition = new Vector3(0, 2f, -0.6f);
+        }
+
+        /// <summary>Simple cartoon avatar: head at the origin, body below, 4 hair styles.</summary>
+        static GameObject ConstruireAvatar(Transform parent, Vector3 pos, Quaternion rot)
+        {
+            var root = Empty("Avatar", parent, pos, rot);
+            var peau = Mat("Avatar_Peau", Color.white);
+            var tshirt = Mat("Avatar_Tshirt", new Color(0.15f, 0.15f, 0.2f));
+            var blanc = Mat("Avatar_Blanc", Color.white);
+            var noir = Mat("Avatar_Noir", new Color(0.05f, 0.05f, 0.05f));
+            var r = new System.Collections.Generic.List<Renderer>();
+            r.Add(Box("Tete", root.transform, Vector3.zero, Vector3.one * 0.26f, peau, false, PrimitiveType.Sphere).GetComponent<Renderer>());
+            r.Add(Box("Nez", root.transform, new Vector3(0, -0.02f, 0.13f), Vector3.one * 0.05f, peau, false, PrimitiveType.Sphere).GetComponent<Renderer>());
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Box("Oeil", root.transform, new Vector3(0.055f * s, 0.035f, 0.105f), Vector3.one * 0.065f, blanc, false, PrimitiveType.Sphere);
+                Box("Pupille", root.transform, new Vector3(0.055f * s, 0.035f, 0.135f), Vector3.one * 0.03f, noir, false, PrimitiveType.Sphere);
+                r.Add(Box("Bras", root.transform, new Vector3(0.26f * s, -0.5f, 0), new Vector3(0.1f, 0.42f, 0.1f), peau, false).GetComponent<Renderer>());
+            }
+            Box("Sourire", root.transform, new Vector3(0, -0.075f, 0.115f), new Vector3(0.09f, 0.018f, 0.02f), noir, false);
+            r.Add(Box("Cou", root.transform, new Vector3(0, -0.17f, 0), new Vector3(0.09f, 0.08f, 0.09f), peau, false, PrimitiveType.Cylinder).GetComponent<Renderer>());
+            Box("Corps", root.transform, new Vector3(0, -0.46f, 0), new Vector3(0.4f, 0.5f, 0.22f), tshirt, false);
+            var pantalon = Mat("Avatar_Pantalon", new Color(0.2f, 0.25f, 0.5f));
+            Box("Jambe_G", root.transform, new Vector3(-0.1f, -0.96f, 0), new Vector3(0.14f, 0.5f, 0.15f), pantalon, false);
+            Box("Jambe_D", root.transform, new Vector3(0.1f, -0.96f, 0), new Vector3(0.14f, 0.5f, 0.15f), pantalon, false);
+
+            var coiffures = new GameObject[4];
+            // 0: pink afro
+            var c0 = Empty("Coiffure_Afro", root.transform, Vector3.zero);
+            Box("Afro", c0.transform, new Vector3(0, 0.08f, -0.03f), Vector3.one * 0.38f, Mat("Cheveux_Rose", new Color(1f, 0.35f, 0.75f)), false, PrimitiveType.Sphere);
+            coiffures[0] = c0;
+            // 1: green mohawk
+            var c1 = Empty("Coiffure_Crete", root.transform, Vector3.zero);
+            Box("Crete", c1.transform, new Vector3(0, 0.17f, -0.01f), new Vector3(0.06f, 0.2f, 0.32f), Mat("Cheveux_Vert", new Color(0.2f, 1f, 0.3f)), false);
+            coiffures[1] = c1;
+            // 2: blue spikes
+            var c2 = Empty("Coiffure_Pics", root.transform, Vector3.zero);
+            var bleu = Mat("Cheveux_Bleu", new Color(0.2f, 0.85f, 1f));
+            for (int k = 0; k < 5; k++)
+            {
+                float a = -50f + k * 25f;
+                var pic = Box("Pic", c2.transform, Quaternion.Euler(0, 0, a) * new Vector3(0, 0.15f, 0), new Vector3(0.07f, 0.16f, 0.07f), bleu, false);
+                pic.transform.localRotation = Quaternion.Euler(0, 45, a);
+            }
+            coiffures[2] = c2;
+            // 3: yellow pigtails
+            var c3 = Empty("Coiffure_Couettes", root.transform, Vector3.zero);
+            var jaune = Mat("Cheveux_Jaune", new Color(1f, 0.9f, 0.15f));
+            Box("Calotte", c3.transform, new Vector3(0, 0.06f, -0.01f), new Vector3(0.28f, 0.18f, 0.28f), jaune, false, PrimitiveType.Sphere);
+            Box("Couette_G", c3.transform, new Vector3(-0.17f, 0.02f, -0.04f), Vector3.one * 0.12f, jaune, false, PrimitiveType.Sphere);
+            Box("Couette_D", c3.transform, new Vector3(0.17f, 0.02f, -0.04f), Vector3.one * 0.12f, jaune, false, PrimitiveType.Sphere);
+            coiffures[3] = c3;
+
+            var look = root.AddComponent<AvatarLook>();
+            look.peau = r.ToArray();
+            look.coiffures = coiffures;
+            return root;
+        }
+
+        static GameObject CreerPrefabRoche()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Moon_Rock";
+            go.transform.localScale = new Vector3(0.45f, 0.38f, 0.42f);
+            go.GetComponent<Renderer>().sharedMaterial = Mat("Moon_Rock", new Color(0.75f, 0.73f, 0.7f), new Color(0.15f, 0.12f, 0.1f));
+            go.AddComponent<MoonRock>();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/Moon_Rock.prefab");
+            Object.DestroyImmediate(go);
+            return prefab;
+        }
+
+        static void CreerRobotEnnemi(Transform parent, Vector3 pos, GameObject prefabRoche, int i)
+        {
+            var root = Empty("Enemy_Robot_" + (i + 1), parent, pos);
+            var corps = Mat("Enemy_Body", new Color(0.18f, 0.18f, 0.22f));
+            var oeil = Mat("Enemy_Eye", new Color(1f, 0.1f, 0.1f), new Color(1f, 0.05f, 0.05f) * 3f);
+            Box("Body", root.transform, Vector3.zero, new Vector3(0.9f, 1.1f, 0.6f), corps, true);
+            Box("Head", root.transform, new Vector3(0, 0.85f, 0), Vector3.one * 0.6f, corps, true, PrimitiveType.Sphere);
+            Box("Eye", root.transform, new Vector3(0, 0.88f, 0.26f), new Vector3(0.35f, 0.1f, 0.1f), oeil, false);
+            Box("Jet", root.transform, new Vector3(0, -0.7f, 0), new Vector3(0.4f, 0.25f, 0.4f), Mat("Accent_Orange", Color.yellow), false, PrimitiveType.Sphere);
+            var epaule = Empty("Arm_Pivot", root.transform, new Vector3(0.55f, 0.4f, 0));
+            Box("Arm", epaule.transform, new Vector3(0, -0.35f, 0), new Vector3(0.18f, 0.7f, 0.18f), corps, false);
+            var main = Empty("Hand", epaule.transform, new Vector3(0, -0.75f, 0.1f));
+            Box("Rock_In_Hand", main.transform, Vector3.zero, Vector3.one * 0.3f, Mat("Moon_Rock", Color.gray), false, PrimitiveType.Sphere);
+            var lanceur = root.AddComponent<RockThrower>();
+            lanceur.main = main.transform;
+            lanceur.bras = epaule.transform;
+            lanceur.prefabRoche = prefabRoche;
+            lanceur.vitesseRoche = 4.5f + (i % 3) * 0.8f;
+            var sp = root.AddComponent<Spinner>();
+            sp.degreesPerSecond = Vector3.zero;
+            sp.bob = 0.4f;
         }
 
         static void AjouterEventSystemXR()
@@ -824,6 +928,15 @@ namespace Skyforge.EditorTools
                 var pb = bouton.gameObject.AddComponent<PokeButton>();
                 UnityEventTools.AddPersistentListener(pb.onPressed, ui.Buy);
             }
+            // One ticket per press: hide + / - and the people counter, title becomes BUY TICKET
+            foreach (var nom in new[] { "PlusButton", "MinusButton", "PeopleText" })
+            {
+                var t = Chercher(m.transform, nom);
+                if (t != null) t.gameObject.SetActive(false);
+            }
+            if (ui != null) ui.peopleText = null;
+            var titre = Chercher(m.transform, "Title");
+            if (titre != null && titre.GetComponent<TMPro.TMP_Text>() is TMPro.TMP_Text tt) { tt.text = "BUY TICKET"; EditorUtility.SetDirty(tt); }
             var son = Son("Son_Impression", m.transform, new Vector3(0, 0.8f, -0.4f), SoundType.Bip);
             return true;
         }

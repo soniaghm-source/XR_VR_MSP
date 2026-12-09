@@ -26,10 +26,23 @@ namespace Skyforge
             Rafraichir();
         }
 
+        /// <summary>Bonus points (e.g. moon rock destroyed).</summary>
+        public void Bonus(int points) { Score += points; Rafraichir(); }
+
+        /// <summary>Penalty (e.g. hit by a moon rock). The score never goes below 0.</summary>
+        public void Penalite(int points)
+        {
+            Score = Mathf.Max(0, Score - points);
+            TouchesRecues++;
+            Rafraichir();
+        }
+
+        public int TouchesRecues { get; private set; }
+
         void Rafraichir()
         {
             if (affichageScore != null)
-                affichageScore.text = $"SCORE : {Score}\nDrones : {CiblesTouchees}/{CiblesTotal}";
+                affichageScore.text = Loc.F("SCORE: {0}\nDrones: {1}/{2}  Hits taken: {3}", Score, CiblesTouchees, CiblesTotal, TouchesRecues);
         }
     }
 }

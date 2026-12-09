@@ -15,6 +15,7 @@ namespace Skyforge
         public GameObject[] activerALArrivee;
 
         public bool TrajetTermine { get; private set; }
+        public bool EnCours { get; private set; }
 
         IEnumerator Start()
         {
@@ -22,20 +23,22 @@ namespace Skyforge
             if (moteur != null) moteur.Jouer();
             for (int i = Mathf.CeilToInt(compteARebours); i > 0; i--)
             {
-                Info($"DÉCOLLAGE DANS {i}...\nAttrapez le blaster !");
+                Info(Loc.F("TAKE-OFF IN {0}...\nGrab the blasters!", i));
                 SkyforgeAudio.PlayAt(SoundType.Bip, transform.position, 0.7f);
                 yield return new WaitForSeconds(1f);
             }
-            Info("MISSION : détruisez les drones !");
+            Info(Loc.T("MISSION: destroy the drones!\nShoot the moon rocks!"));
             animationTrajet.Completed += OnArrivee;
             animationTrajet.Play();
+            EnCours = true;
         }
 
         void OnArrivee()
         {
             if (TrajetTermine) return;
             TrajetTermine = true;
-            Info("ARRIVÉE — ZONE PHOTO\nAppuyez sur PHOTO");
+            EnCours = false;
+            Info(Loc.T("FINAL TARGET!\nShoot the planet!"));
             SkyforgeAudio.PlayAt(SoundType.Validation, transform.position, 0.9f);
             foreach (var go in activerALArrivee) if (go != null) go.SetActive(true);
         }

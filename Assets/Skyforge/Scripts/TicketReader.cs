@@ -20,7 +20,7 @@ namespace Skyforge
         public int NbRefus { get; private set; }
         float _retourAttente = -1f;
 
-        void Start() => Afficher("POSEZ VOTRE TICKET ICI", matVoyantAttente);
+        void Start() => Afficher(Loc.T("PLACE YOUR TICKET HERE"), matVoyantAttente);
 
         void OnTriggerEnter(Collider other)
         {
@@ -38,7 +38,7 @@ namespace Skyforge
             {
                 // ALORS : accès autorisé
                 ticket.dejaUtilise = true;
-                Afficher("ACCÈS AUTORISÉ\nBon vol, recrue !", matVoyantOk);
+                Afficher(Loc.T("ACCESS GRANTED\nHave a good flight, recruit!"), matVoyantOk);
                 if (sonValidation != null) sonValidation.Jouer();
                 if (barriere != null) barriere.Ouvrir();
                 Destroy(ticket.gameObject, 1.5f); // le lecteur "avale" le ticket
@@ -48,9 +48,9 @@ namespace Skyforge
             {
                 // SINON : refus
                 NbRefus++;
-                string raison = ticket == null ? "CECI N'EST PAS UN TICKET" :
-                                ticket.dejaUtilise ? "TICKET DÉJÀ UTILISÉ" : "TICKET PÉRIMÉ";
-                Afficher("REFUSÉ\n" + raison, matVoyantErreur);
+                string raison = Loc.T(ticket == null ? "THIS IS NOT A TICKET" :
+                                ticket.dejaUtilise ? "TICKET ALREADY USED" : "EXPIRED TICKET");
+                Afficher(Loc.T("DENIED") + "\n" + raison, matVoyantErreur);
                 if (sonErreur != null) sonErreur.Jouer();
                 _retourAttente = Time.time + 2f;
             }
@@ -61,7 +61,7 @@ namespace Skyforge
             if (_retourAttente > 0 && Time.time > _retourAttente && (barriere == null || !barriere.EstOuverte))
             {
                 _retourAttente = -1f;
-                Afficher("POSEZ VOTRE TICKET ICI", matVoyantAttente);
+                Afficher(Loc.T("PLACE YOUR TICKET HERE"), matVoyantAttente);
             }
         }
 
